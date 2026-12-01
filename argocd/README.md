@@ -1403,7 +1403,10 @@ chart components but default **off** — redpanda alone defaults to 3
 replicas × 7 CPU / 28GB RAM each, never enable without deliberately
 revisiting the node's resource budget first.
 
-**CRDs:** the clickhouse-operator's 3 CRDs (shipped in the chart's `crds/`
+**Chart 1.0.0 (see "Upgrading to chart 1.0.0" below):** the operator now comes
+from Altinity's chart and installs its own CRDs through a PreSync hook, so the
+manual CRD step below applies only to chart versions before 1.0.0. History:
+the clickhouse-operator's 3 CRDs (shipped in the chart's `crds/`
 folder, which ArgoCD's Helm source never processes — same reasoning as
 `kube-prometheus-stack`) were installed once, out-of-band:
 ```bash
@@ -1413,7 +1416,7 @@ kubectl create -f /tmp/signoz-chart/signoz/charts/clickhouse/crds/
 Re-run against any future chart bump that touches ClickHouse's CRD schema.
 
 **Storage:** `global.storageClass: hexos-iscsi`, set again explicitly per
-component (`clickhouse.persistence`, `clickhouse.zookeeper.persistence`,
+component (`clickhouse.persistence`, `zookeeper.persistence`,
 `signoz.persistence`) rather than trusting only the global default — cheap
 insurance, confirmed live via `helm template` that all three actually
 resolve to `hexos-iscsi` before ever applying. ClickHouse PVC bumped to
@@ -1447,6 +1450,53 @@ consumer SSD despite being network-attached iSCSI.
 
 Comfortably under the VM's 24GB even with Cilium/node-exporter/kubelet
 overhead on the same node.
+
+### Upgrading to chart 1.0.0
+
+Chart 1.0.0 (SigNoz v0.152.0) is a breaking release; the
+[upgrade guide](https://signoz.io/docs/operate/migration/upgrade-0-152/) and
+[UPGRADING.md](https://github.com/SigNoz/charts/blob/main/charts/signoz/UPGRADING.md#100)
+have the details. What this repo does about it, in `argocd/apps/signoz/application.yaml`:
+
+- **Values moved.** `clickhouse.clickhouseOperator` is now top-level
+  `altinity-clickhouse-operator` (only the Radar annotation moved, as
+  `commonAnnotations`), `clickhouse.zookeeper` is top-level `zookeeper`,
+  `signoz`/`otelCollector` `securityContext` is `containerSecurityContext`, and
+  the collector's `custom*Probe` keys are now plain `livenessProbe` and
+  `readinessProbe` (with `httpGet: null` so the `:4318` TCP probe stays the
+  only handler). `helm template` fails loudly on most moved keys, so CI's
+  render step catches a missed one.
+- **ZooKeeper is kept on purpose.** The chart's new default is ClickHouse
+  Keeper. Syncing on that default would start ClickHouse on an empty
+  coordination store and make the replicated tables read-only, so the app sets
+  `keeper.enabled: false` and `zookeeper.enabled: true`. Moving to Keeper is a
+  separate step, after the upgrade is verified (the guide's "Migrate ZooKeeper
+  to ClickHouse Keeper"). There is no rollback to 0.151 after that move.
+- **No PostgreSQL dump is needed.** The bundled PostgreSQL is off; SigNoz
+  uses its SQLite PVC (`signoz-db-signoz-0`).
+- **Argo runs the hooks as PreSync.** `signoz-clickhouse-operator-upgrade`
+  deletes the old operator Deployment (its selector changed), and
+  `...-crd-install` applies the four CRDs (adding the Keeper CRD) with
+  server-side apply. Nothing to do by hand. The schema migrator Job is now
+  `signoz-telemetrystore-migrator-1`; delete the leftover
+  `signoz-telemetrystore-migrator` Job and ServiceAccount afterwards.
+
+**Rollout:** ClickHouse, ZooKeeper and SigNoz restart once, and the UI,
+queries and ingestion stop until ClickHouse is back (a few minutes; the
+udf init container downloads from GitHub, which the CiliumNetworkPolicy
+allows). Pick a quiet window, then:
+
+1. Snapshot the PVCs first: `ssh truenas-ops` and
+   `sudo zfs snapshot <zvol>@pre-signoz-1.0` for the ClickHouse, ZooKeeper
+   and SigNoz zvols (find them with `zfs list -t volume | grep <pvc-id>`).
+2. Merge, then sync the `signoz` Application (it is automated, so merging is
+   the sync; refresh the root app first if Argo hasn't noticed).
+3. Verify: `kubectl -n signoz get pods,jobs`, the ClickHouseInstallation is
+   `Completed` (`kubectl -n signoz get chi`), Keeper is still off and ZooKeeper
+   is in use (`kubectl -n signoz get chi -o jsonpath='{.items[0].spec.configuration.zookeeper}'`),
+   `signoz-clickhouse-operator` runs operator 0.27.4, the SigNoz UI loads with
+   existing dashboards and alerts, and new logs arrive (the upgrade-checker's
+   ClickHouse query for Vector's sources).
 
 ### Gotcha: nothing works until first-run signup is completed
 
