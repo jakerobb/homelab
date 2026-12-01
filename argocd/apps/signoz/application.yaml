@@ -16,12 +16,10 @@
 # own internal SQLite (signoz.persistence) and the otel-collector's direct
 # ClickHouse exporters are sufficient for a single-node homelab deployment.
 #
-# CRDs (clickhouse-operator's 3 CustomResourceDefinitions, shipped in the
-# chart's crds/ folder) are NOT installed by ArgoCD's Helm source (it never
-# processes crds/, same reasoning as kube-prometheus-stack) — installed
-# manually once, see argocd/README.md's SigNoz section for the exact command
-# and why this doesn't need vendoring into this repo (real upstream chart to
-# helm pull from, per docs/adding-an-app.md #7).
+# CRDs: chart 1.0.0 installs the clickhouse-operator's CRDs itself through a
+# PreSync hook (before 1.0.0 they were applied by hand, see argocd/README.md's
+# SigNoz section). That section's "Upgrading to chart 1.0.0" explains why
+# ZooKeeper is still on (keeper.enabled: false) and the rollout steps.
 #
 # Metrics ingestion: SigNoz does NOT accept Prometheus remote_write despite
 # some marketing copy implying otherwise — confirmed directly against a
@@ -42,7 +40,7 @@ spec:
   source:
     repoURL: https://charts.signoz.io
     chart: signoz
-    targetRevision: 0.151.0
+    targetRevision: 1.0.0
     helm:
       releaseName: signoz
       valuesObject:
@@ -54,14 +52,6 @@ spec:
           # whose spec the chart can't set (the ClickHouse container has a limit).
           annotations:
             radarhq.io/ignore-checks: memoryLimitMissing
-          # The chart has no container-level securityContext for the operator
-          # or the ClickHouse pod (its `securityContext` is pod-level), so the
-          # cluster's default-no-privilege-escalation admission policy covers
-          # their pods at runtime. This annotation only tells Radar to stop
-          # flagging the operator Deployment, whose spec can't set the field.
-          clickhouseOperator:
-            annotations:
-              radarhq.io/ignore-checks: privilegeEscalation,automountServiceAccountToken,memoryLimitMissing,livenessProbeMissing,runAsRoot
           # SigNoz's own stated ~4GB practical floor for ClickHouse, with
           # headroom — chart default (100m/200Mi, no limits at all) is only
           # sized for a toy/eval install. Limit raised 6Gi -> 8Gi 2026-10-22
@@ -151,22 +141,40 @@ spec:
             default/query_profiler_real_time_period_ns: "0"
             default/query_profiler_cpu_time_period_ns: "0"
             default/log_processors_profiles: "0"
-          # ZooKeeper and the SigNoz app (below) never call the Kubernetes API, but their
-          # charts have no setting for the token, so Radar is silenced instead.
-          zookeeper:
-            commonAnnotations:
-              radarhq.io/ignore-checks: automountServiceAccountToken
-            persistence:
-              storageClass: hexos-iscsi
-            # Memory raised 2026-09-24: it sat at ~475Mi, just under the old
-            # 512Mi limit (peak 508Mi over 7 days).
-            resources:
-              requests:
-                cpu: 100m
-                memory: 512Mi
-              limits:
-                cpu: 500m
-                memory: 1Gi
+        # Keeper is the chart's new default coordination store. Off for the
+        # upgrade: see the zookeeper block below.
+        keeper:
+          enabled: false
+        # ZooKeeper and the SigNoz app (below) never call the Kubernetes API, but their
+        # charts have no setting for the token, so Radar is silenced instead.
+        zookeeper:
+          # Kept for the 0.151 -> 1.0 upgrade, which keeps ClickHouse on its existing
+          # ZooKeeper (the chart default is now ClickHouse Keeper, which would start
+          # ClickHouse on an empty coordination store). Moving to Keeper is a separate
+          # migration, see argocd/README.md's SigNoz section.
+          enabled: true
+          commonAnnotations:
+            radarhq.io/ignore-checks: automountServiceAccountToken
+          persistence:
+            storageClass: hexos-iscsi
+          # Memory raised 2026-09-24: it sat at ~475Mi, just under the old
+          # 512Mi limit (peak 508Mi over 7 days).
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+        # The ClickHouse operator now comes from Altinity's own chart (it was
+        # clickhouse.clickhouseOperator). The chart has no container-level
+        # securityContext for the operator or the ClickHouse pod, so the
+        # cluster's default-no-privilege-escalation admission policy covers
+        # their pods at runtime. This annotation only tells Radar to stop
+        # flagging the operator Deployment, whose spec can't set the field.
+        altinity-clickhouse-operator:
+          commonAnnotations:
+            radarhq.io/ignore-checks: privilegeEscalation,automountServiceAccountToken,memoryLimitMissing,livenessProbeMissing,runAsRoot
         # The migrator Job's images run as root and the chart has no security
         # context setting for it; it's a short-lived Job, not a long-running
         # workload.
@@ -183,7 +191,7 @@ spec:
             runAsUser: 10001
             runAsGroup: 10001
             fsGroup: 10001
-          securityContext:
+          containerSecurityContext:
             allowPrivilegeEscalation: false
           persistence:
             storageClass: hexos-iscsi
@@ -201,7 +209,7 @@ spec:
             runAsNonRoot: true
             runAsUser: 10001
             runAsGroup: 10001
-          securityContext:
+          containerSecurityContext:
             allowPrivilegeEscalation: false
           # The chart gives its `check` init container no securityContext
           # setting, so the admission policy covers that at runtime; this tells
@@ -235,19 +243,18 @@ spec:
           # restart (false Packet loss alert from the missing Telegraf data).
           # Probing :4318 itself makes Kubernetes restart it instead. The
           # delay is generous: healthy boots have receivers up in <1s. The
-          # chart only honours the custom* probes when its own are disabled.
+          # chart's 1.0 probes are plain objects; `httpGet: null` drops the default
+          # handler so tcpSocket is the only one.
           livenessProbe:
-            enabled: false
-          readinessProbe:
-            enabled: false
-          customLivenessProbe:
+            httpGet: null
             tcpSocket:
               port: 4318
             initialDelaySeconds: 30
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
-          customReadinessProbe:
+          readinessProbe:
+            httpGet: null
             tcpSocket:
               port: 4318
             initialDelaySeconds: 5
