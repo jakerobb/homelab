@@ -37,319 +37,315 @@ metadata:
   namespace: argocd
 spec:
   project: default
-  source:
-    repoURL: https://charts.signoz.io
-    chart: signoz
-    targetRevision: 1.0.0
-    helm:
-      releaseName: signoz
-      # Only for keys that must be null. The API server prunes nulls from
-      # valuesObject (it's a CRD field), so a null there silently does
-      # nothing. valuesObject is merged over this.
-      values: |
-        otelCollector:
-          livenessProbe:
-            httpGet: null
-          readinessProbe:
-            httpGet: null
-      valuesObject:
-        global:
-          storageClass: hexos-iscsi
-        clickhouse:
-          # Altinity copies these onto the StatefulSet. Silences Radar's
-          # missing-memory-limit finding for the udf-init init container,
-          # whose spec the chart can't set (the ClickHouse container has a limit).
-          annotations:
-            radarhq.io/ignore-checks: memoryLimitMissing
-          # SigNoz's own stated ~4GB practical floor for ClickHouse, with
-          # headroom — chart default (100m/200Mi, no limits at all) is only
-          # sized for a toy/eval install. Limit raised 6Gi -> 8Gi 2026-10-22
-          # (server cap is 90% of it, so 5.4 -> 7.2 GiB): at 5.4 GiB, inserts
-          # into signoz_metrics.time_series_v4 failed with MEMORY_LIMIT_EXCEEDED
-          # at hour boundaries, leaving the new hour's series rows missing for
-          # ~40 minutes, so PromQL alert rules saw "no data" (false
-          # Packet loss / Restock Radar alerts) even though samples were
-          # ingested fine. Steady-state RSS is ~2.5 GiB; this is for spikes.
-          # Raised again 8Gi -> 12Gi 2026-11-08 (cap 7.2 -> 10.8 GiB; request
-          # 2Gi -> 6Gi so it's the last OOM victim): the same false alerts
-          # came back (1:23am and 6:23am) because
-          # metric_log's stuck merges peak at ~6.2 GiB and, alongside normal
-          # use, kept hitting the 7.2 GiB cap, killing series-row inserts.
-          resources:
-            requests:
-              cpu: 500m
-              memory: 6Gi
-            limits:
-              cpu: "2"
-              memory: 12Gi
-          persistence:
+  sources:
+    - repoURL: https://charts.signoz.io
+      chart: signoz
+      targetRevision: 1.0.0
+      helm:
+        releaseName: signoz
+        valueFiles:
+          - $values/argocd/helm-values/signoz-nulls.yaml
+        valuesObject:
+          global:
             storageClass: hexos-iscsi
-            size: 30Gi
-          # CPU tuning (2026-09-23), see argocd/README.md's SigNoz section
-          # for the measurements. The biggest single cost was ClickHouse
-          # profiling itself: the always-on global profiler plus merge
-          # memory-profiler samples wrote ~1.2M trace_log rows per 10
-          # minutes (3+ GiB table, more than all the real SigNoz data), and
-          # then spent as much CPU merging that table as merging logs_v2.
-          # Nobody reads trace_log/zookeeper_log/processors_profile_log/
-          # query_thread_log here, so they're removed outright. The
-          # zz- prefix sorts this after the operator's own
-          # 01-clickhouse-*.xml system-log definitions in config.d, so
-          # remove="1" wins. The useful diagnostic tables (query_log,
-          # part_log, metric_log, text_log, error_log,
-          # asynchronous_metric_log) are left alone.
-          #
-          # metric_log is redefined (same engine/TTL/flush as the operator's
-          # default) only to force vertical merges. It has ~1,550 columns
-          # and small row counts, so ClickHouse picks horizontal merges,
-          # which buffer every column of every source part at once. Merging
-          # 8-14 parts needed more than the 5.4 GiB server memory cap, so
-          # every attempt failed with MEMORY_LIMIT_EXCEEDED and retried:
-          # ~2 failures/sec since the day SigNoz was deployed, and ~1.5
-          # cores of MergeMutate thread CPU, which was the bulk of
-          # ClickHouse's usage. Vertical merges go one column at a time.
-          # TTL cut from 30 to 14 days 2026-11-08 to keep the part sizes (and
-          # merge cost) down; the table is kept because it is the record of
-          # ClickHouse's own memory/merge behaviour. Changing the engine
-          # string makes ClickHouse rename the old table to metric_log_N on
-          # startup, so see the rollout note in argocd/README.md's SigNoz
-          # section.
-          #
-          # ttl_only_drop_parts = 1 (2026-11-08): without it, expiry of a
-          # day's partition is a TTLDropMerge, which rewrites the parts to
-          # delete the expired rows. Those always use the Horizontal merge
-          # algorithm (the vertical settings above never apply to them), so
-          # emptying ~150 KiB peaked at ~6.3 GiB and, from 2026-11-04 00:00
-          # UTC (30 days after 10-05), failed ~2,350 times an hour against
-          # the 7.2 GiB cap. The table is partitioned by day and the TTL is
-          # on that same date, so every row in a part expires together and
-          # ClickHouse can simply drop it, with no merge at all.
-          #
-          # If deep profiling is
-          # ever needed, delete this file and the profiles below, then
-          # restart ClickHouse.
-          files:
-            config.d/zz-homelab-tuning.xml: |
-              <clickhouse>
-                  <global_profiler_real_time_period_ns>0</global_profiler_real_time_period_ns>
-                  <global_profiler_cpu_time_period_ns>0</global_profiler_cpu_time_period_ns>
-                  <trace_log remove="1"/>
-                  <zookeeper_log remove="1"/>
-                  <processors_profile_log remove="1"/>
-                  <query_thread_log remove="1"/>
-                  <metric_log replace="1">
-                      <database>system</database>
-                      <table>metric_log</table>
-                      <engine>ENGINE = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + INTERVAL 14 DAY SETTINGS ttl_only_drop_parts = 1, vertical_merge_algorithm_min_rows_to_activate = 1, vertical_merge_algorithm_min_columns_to_activate = 1</engine>
-                      <flush_interval_milliseconds>7500</flush_interval_milliseconds>
-                  </metric_log>
-              </clickhouse>
-          # Per-query profiler sampling off too (defaults to 1s per query
-          # thread). Harmless without trace_log, but explicit is clearer.
-          profiles:
-            default/query_profiler_real_time_period_ns: "0"
-            default/query_profiler_cpu_time_period_ns: "0"
-            default/log_processors_profiles: "0"
-        # Keeper is the chart's new default coordination store. Off for the
-        # upgrade: see the zookeeper block below.
-        keeper:
-          enabled: false
-        # ZooKeeper and the SigNoz app (below) never call the Kubernetes API, but their
-        # charts have no setting for the token, so Radar is silenced instead.
-        zookeeper:
-          # Kept for the 0.151 -> 1.0 upgrade, which keeps ClickHouse on its existing
-          # ZooKeeper (the chart default is now ClickHouse Keeper, which would start
-          # ClickHouse on an empty coordination store). Moving to Keeper is a separate
-          # migration, see argocd/README.md's SigNoz section.
-          enabled: true
-          commonAnnotations:
-            radarhq.io/ignore-checks: automountServiceAccountToken
-          persistence:
-            storageClass: hexos-iscsi
-          # Memory raised 2026-09-24: it sat at ~475Mi, just under the old
-          # 512Mi limit (peak 508Mi over 7 days).
-          resources:
-            requests:
-              cpu: 100m
-              memory: 512Mi
-            limits:
-              cpu: 500m
-              memory: 1Gi
-        # The ClickHouse operator now comes from Altinity's own chart (it was
-        # clickhouse.clickhouseOperator). The chart has no container-level
-        # securityContext for the operator or the ClickHouse pod, so the
-        # cluster's default-no-privilege-escalation admission policy covers
-        # their pods at runtime. This annotation only tells Radar to stop
-        # flagging the operator Deployment, whose spec can't set the field.
-        altinity-clickhouse-operator:
-          commonAnnotations:
-            radarhq.io/ignore-checks: privilegeEscalation,automountServiceAccountToken,memoryLimitMissing,livenessProbeMissing,runAsRoot
-        # The migrator Job's images run as root and the chart has no security
-        # context setting for it; it's a short-lived Job, not a long-running
-        # workload.
-        telemetryStoreMigrator:
-          annotations:
-            radarhq.io/ignore-checks: runAsRoot
-        signoz:
-          annotations:
-            radarhq.io/ignore-checks: automountServiceAccountToken
-          # The image starts as root. fsGroup makes the SQLite volume
-          # (/var/lib/signoz) writable by the new uid.
-          podSecurityContext:
-            runAsNonRoot: true
-            runAsUser: 10001
-            runAsGroup: 10001
-            fsGroup: 10001
-          containerSecurityContext:
-            allowPrivilegeEscalation: false
-          persistence:
-            storageClass: hexos-iscsi
-          resources:
-            requests:
-              cpu: 100m
-              memory: 256Mi
-            limits:
-              cpu: 500m
-              memory: 1Gi
-        otelCollector:
-          # The image already runs as 10001. The pod-level setting also covers
-          # the `check` init container, which has no setting of its own.
-          podSecurityContext:
-            runAsNonRoot: true
-            runAsUser: 10001
-            runAsGroup: 10001
-          containerSecurityContext:
-            allowPrivilegeEscalation: false
-          # The chart gives its `check` init container no securityContext
-          # setting, so the admission policy covers that at runtime; this tells
-          # Radar to stop flagging the Deployment for it.
-          # The collector's k8sattributes processor calls the Kubernetes API, so
-          # it keeps its token; the second annotation value is for Radar.
-          annotations:
-            radarhq.io/ignore-checks: privilegeEscalation,automountServiceAccountToken,memoryLimitMissing
-          # Raised 2026-09-24: OOM-killed that week at the old 1Gi limit
-          # (peak 1016Mi), and still peaking ~680Mi after the batch tuning
-          # below. Raised again 2026-10-09 (2Gi -> 3Gi): OOM-killed at 2Gi on
-          # 2026-10-08 while ClickHouse's disk stalled and exports backed up
-          # in memory. Normal hourly peaks are ~1.0-1.2Gi (p50 ~840Mi).
-          resources:
-            requests:
-              cpu: 100m
-              memory: 768Mi
-            # CPU limit raised 1 -> 2 on 2026-10-25: throttled in 5% of CPU
-            # periods over 7 days while averaging ~0.07 cores (peak 0.15).
-            # It bursts past one core for fractions of a second.
-            limits:
-              cpu: "2"
-              memory: 3Gi
-          # The chart's probes hit the health_check extension on :13133, which
-          # stays up even when the OTLP receivers aren't. On 2026-10-26 a slow
-          # start (~1.1s vs ~0.3s) let the OpAMP supervisor's default-config
-          # apply land after the real config's, replacing the instance that
-          # had :4317/:4318 with one that had none. The pod stayed Ready, the
-          # supervisor said "Config has not changed" and never re-applied, and
-          # every push to otel.jakerobb.org returned 503 until a manual
-          # restart (false Packet loss alert from the missing Telegraf data).
-          # Probing :4318 itself makes Kubernetes restart it instead. The
-          # delay is generous: healthy boots have receivers up in <1s. The
-          # chart's 1.0 probes are plain objects, and the chart's default httpGet
-          # has to be nulled out for tcpSocket to be the only handler. That
-          # null is in `helm.values` above, not here: the API server prunes
-          # nulls from an Application's valuesObject, so they never reach Helm.
-          livenessProbe:
-            tcpSocket:
-              port: 4318
-            initialDelaySeconds: 30
-            periodSeconds: 10
-            timeoutSeconds: 5
-            failureThreshold: 3
-          readinessProbe:
-            tcpSocket:
-              port: 4318
-            initialDelaySeconds: 5
-            periodSeconds: 10
-            timeoutSeconds: 5
-            failureThreshold: 3
-          config:
-            processors:
-              # Chart default is timeout: 1s with send_batch_size: 50000.
-              # At homelab volume the size threshold is never reached, so it
-              # flushes every second: ~1 INSERT/sec into each of logs_v2,
-              # tag_attributes_v2 and friends, each creating a tiny part
-              # that ClickHouse then has to merge over and over (logs_v2's
-              # skip indexes make those merges expensive). 10s cuts part
-              # creation ~10x. The trade-off is up to 10s extra delay before
-              # a log line shows up in SigNoz, which doesn't matter here.
-              batch:
-                timeout: 10s
-            receivers:
-              prometheus:
-                config:
-                  scrape_configs:
-                    - job_name: federate-kube-prometheus-stack
-                      scrape_interval: 60s
-                      honor_labels: true
-                      metrics_path: /federate
-                      params:
-                        # A catch-all `{__name__=~".+"}` matcher silently
-                        # returns zero bytes against this Prometheus's
-                        # /federate endpoint (confirmed live: HTTP 200, empty
-                        # body) -- Prometheus's own docs discourage
-                        # replicating the whole dataset this way regardless.
-                        # Curated per-job selectors instead, matching exactly
-                        # what the task asked for (kube-state-metrics,
-                        # node-exporter, scheduler, controller-manager) --
-                        # deliberately NOT kubelet/cadvisor or apiserver,
-                        # confirmed live to balloon a single scrape to 67MB
-                        # (kubelet alone) vs. 11.6MB for this set, from
-                        # per-container-per-node cardinality that isn't part
-                        # of what was actually requested.
-                        match[]:
-                          - '{job="kube-state-metrics"}'
-                          - '{job="node-exporter"}'
-                          - '{job="kube-scheduler"}'
-                          - '{job="kube-controller-manager"}'
-                          # etcd health, for the "etcd" dashboard
-                          # (terraform/signoz/dashboard-etcd.tf). ~2,000
-                          # series per member.
-                          - '{job="kube-etcd"}'
-                          # UniFi metrics (manifests/unpoller/). Prometheus
-                          # keeps only 10 days, and these used to live in
-                          # InfluxDB long-term, so SigNoz holds the history.
-                          - '{job="unpoller"}'
-                          # Both UPSes (manifests/nut-exporter/), which used
-                          # to live in InfluxDB long-term too. ~100 series.
-                          - '{job="nut-exporter"}'
-                          # restock-radar's poller health and counters
-                          # (manifests/restock-radar/), for the "Restock
-                          # Radar stalled" alert in SigNoz. ~15 series.
-                          - '{job="restock-radar"}'
-                          # external-dns sync timestamps and error counters
-                          # (the chart's ServiceMonitor), for history past
-                          # Prometheus's 10 days. ~80 series.
-                          - '{job="external-dns"}'
-                          # Blackbox probes (manifests/blackbox-exporter/):
-                          # reachability and latency of the gateway apps, the
-                          # health checks and ntfy, plus the exporter itself.
-                          # ~900 series.
-                          - '{job=~"blackbox-.+"}'
-                          # Pool and dataset usage from the NAS
-                          # (manifests/truenas-exporter/), for capacity trends.
-                          # ~15 series.
-                          - '{job="truenas-exporter"}'
-                          # Certificate expiry and renewal times
-                          # (manifests/deploy-alerts/cert-manager-podmonitor.yaml).
-                          # The job label is namespace/name for a PodMonitor.
-                          # ~150 series.
-                          - '{job="cert-manager/cert-manager"}'
-                          - 'up'
-                      static_configs:
-                        - targets:
-                            - kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
-            service:
-              pipelines:
-                metrics:
-                  receivers: [otlp, prometheus]
+          clickhouse:
+            # Altinity copies these onto the StatefulSet. Silences Radar's
+            # missing-memory-limit finding for the udf-init init container,
+            # whose spec the chart can't set (the ClickHouse container has a limit).
+            annotations:
+              radarhq.io/ignore-checks: memoryLimitMissing
+            # SigNoz's own stated ~4GB practical floor for ClickHouse, with
+            # headroom — chart default (100m/200Mi, no limits at all) is only
+            # sized for a toy/eval install. Limit raised 6Gi -> 8Gi 2026-10-22
+            # (server cap is 90% of it, so 5.4 -> 7.2 GiB): at 5.4 GiB, inserts
+            # into signoz_metrics.time_series_v4 failed with MEMORY_LIMIT_EXCEEDED
+            # at hour boundaries, leaving the new hour's series rows missing for
+            # ~40 minutes, so PromQL alert rules saw "no data" (false
+            # Packet loss / Restock Radar alerts) even though samples were
+            # ingested fine. Steady-state RSS is ~2.5 GiB; this is for spikes.
+            # Raised again 8Gi -> 12Gi 2026-11-08 (cap 7.2 -> 10.8 GiB; request
+            # 2Gi -> 6Gi so it's the last OOM victim): the same false alerts
+            # came back (1:23am and 6:23am) because
+            # metric_log's stuck merges peak at ~6.2 GiB and, alongside normal
+            # use, kept hitting the 7.2 GiB cap, killing series-row inserts.
+            resources:
+              requests:
+                cpu: 500m
+                memory: 6Gi
+              limits:
+                cpu: "2"
+                memory: 12Gi
+            persistence:
+              storageClass: hexos-iscsi
+              size: 30Gi
+            # CPU tuning (2026-09-23), see argocd/README.md's SigNoz section
+            # for the measurements. The biggest single cost was ClickHouse
+            # profiling itself: the always-on global profiler plus merge
+            # memory-profiler samples wrote ~1.2M trace_log rows per 10
+            # minutes (3+ GiB table, more than all the real SigNoz data), and
+            # then spent as much CPU merging that table as merging logs_v2.
+            # Nobody reads trace_log/zookeeper_log/processors_profile_log/
+            # query_thread_log here, so they're removed outright. The
+            # zz- prefix sorts this after the operator's own
+            # 01-clickhouse-*.xml system-log definitions in config.d, so
+            # remove="1" wins. The useful diagnostic tables (query_log,
+            # part_log, metric_log, text_log, error_log,
+            # asynchronous_metric_log) are left alone.
+            #
+            # metric_log is redefined (same engine/TTL/flush as the operator's
+            # default) only to force vertical merges. It has ~1,550 columns
+            # and small row counts, so ClickHouse picks horizontal merges,
+            # which buffer every column of every source part at once. Merging
+            # 8-14 parts needed more than the 5.4 GiB server memory cap, so
+            # every attempt failed with MEMORY_LIMIT_EXCEEDED and retried:
+            # ~2 failures/sec since the day SigNoz was deployed, and ~1.5
+            # cores of MergeMutate thread CPU, which was the bulk of
+            # ClickHouse's usage. Vertical merges go one column at a time.
+            # TTL cut from 30 to 14 days 2026-11-08 to keep the part sizes (and
+            # merge cost) down; the table is kept because it is the record of
+            # ClickHouse's own memory/merge behaviour. Changing the engine
+            # string makes ClickHouse rename the old table to metric_log_N on
+            # startup, so see the rollout note in argocd/README.md's SigNoz
+            # section.
+            #
+            # ttl_only_drop_parts = 1 (2026-11-08): without it, expiry of a
+            # day's partition is a TTLDropMerge, which rewrites the parts to
+            # delete the expired rows. Those always use the Horizontal merge
+            # algorithm (the vertical settings above never apply to them), so
+            # emptying ~150 KiB peaked at ~6.3 GiB and, from 2026-11-04 00:00
+            # UTC (30 days after 10-05), failed ~2,350 times an hour against
+            # the 7.2 GiB cap. The table is partitioned by day and the TTL is
+            # on that same date, so every row in a part expires together and
+            # ClickHouse can simply drop it, with no merge at all.
+            #
+            # If deep profiling is
+            # ever needed, delete this file and the profiles below, then
+            # restart ClickHouse.
+            files:
+              config.d/zz-homelab-tuning.xml: |
+                <clickhouse>
+                    <global_profiler_real_time_period_ns>0</global_profiler_real_time_period_ns>
+                    <global_profiler_cpu_time_period_ns>0</global_profiler_cpu_time_period_ns>
+                    <trace_log remove="1"/>
+                    <zookeeper_log remove="1"/>
+                    <processors_profile_log remove="1"/>
+                    <query_thread_log remove="1"/>
+                    <metric_log replace="1">
+                        <database>system</database>
+                        <table>metric_log</table>
+                        <engine>ENGINE = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + INTERVAL 14 DAY SETTINGS ttl_only_drop_parts = 1, vertical_merge_algorithm_min_rows_to_activate = 1, vertical_merge_algorithm_min_columns_to_activate = 1</engine>
+                        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+                    </metric_log>
+                </clickhouse>
+            # Per-query profiler sampling off too (defaults to 1s per query
+            # thread). Harmless without trace_log, but explicit is clearer.
+            profiles:
+              default/query_profiler_real_time_period_ns: "0"
+              default/query_profiler_cpu_time_period_ns: "0"
+              default/log_processors_profiles: "0"
+          # Keeper is the chart's new default coordination store. Off for the
+          # upgrade: see the zookeeper block below.
+          keeper:
+            enabled: false
+          # ZooKeeper and the SigNoz app (below) never call the Kubernetes API, but their
+          # charts have no setting for the token, so Radar is silenced instead.
+          zookeeper:
+            # Kept for the 0.151 -> 1.0 upgrade, which keeps ClickHouse on its existing
+            # ZooKeeper (the chart default is now ClickHouse Keeper, which would start
+            # ClickHouse on an empty coordination store). Moving to Keeper is a separate
+            # migration, see argocd/README.md's SigNoz section.
+            enabled: true
+            commonAnnotations:
+              radarhq.io/ignore-checks: automountServiceAccountToken
+            persistence:
+              storageClass: hexos-iscsi
+            # Memory raised 2026-09-24: it sat at ~475Mi, just under the old
+            # 512Mi limit (peak 508Mi over 7 days).
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+              limits:
+                cpu: 500m
+                memory: 1Gi
+          # The ClickHouse operator now comes from Altinity's own chart (it was
+          # clickhouse.clickhouseOperator). The chart has no container-level
+          # securityContext for the operator or the ClickHouse pod, so the
+          # cluster's default-no-privilege-escalation admission policy covers
+          # their pods at runtime. This annotation only tells Radar to stop
+          # flagging the operator Deployment, whose spec can't set the field.
+          altinity-clickhouse-operator:
+            commonAnnotations:
+              radarhq.io/ignore-checks: privilegeEscalation,automountServiceAccountToken,memoryLimitMissing,livenessProbeMissing,runAsRoot
+          # The migrator Job's images run as root and the chart has no security
+          # context setting for it; it's a short-lived Job, not a long-running
+          # workload.
+          telemetryStoreMigrator:
+            annotations:
+              radarhq.io/ignore-checks: runAsRoot
+          signoz:
+            annotations:
+              radarhq.io/ignore-checks: automountServiceAccountToken
+            # The image starts as root. fsGroup makes the SQLite volume
+            # (/var/lib/signoz) writable by the new uid.
+            podSecurityContext:
+              runAsNonRoot: true
+              runAsUser: 10001
+              runAsGroup: 10001
+              fsGroup: 10001
+            containerSecurityContext:
+              allowPrivilegeEscalation: false
+            persistence:
+              storageClass: hexos-iscsi
+            resources:
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                cpu: 500m
+                memory: 1Gi
+          otelCollector:
+            # The image already runs as 10001. The pod-level setting also covers
+            # the `check` init container, which has no setting of its own.
+            podSecurityContext:
+              runAsNonRoot: true
+              runAsUser: 10001
+              runAsGroup: 10001
+            containerSecurityContext:
+              allowPrivilegeEscalation: false
+            # The chart gives its `check` init container no securityContext
+            # setting, so the admission policy covers that at runtime; this tells
+            # Radar to stop flagging the Deployment for it.
+            # The collector's k8sattributes processor calls the Kubernetes API, so
+            # it keeps its token; the second annotation value is for Radar.
+            annotations:
+              radarhq.io/ignore-checks: privilegeEscalation,automountServiceAccountToken,memoryLimitMissing
+            # Raised 2026-09-24: OOM-killed that week at the old 1Gi limit
+            # (peak 1016Mi), and still peaking ~680Mi after the batch tuning
+            # below. Raised again 2026-10-09 (2Gi -> 3Gi): OOM-killed at 2Gi on
+            # 2026-10-08 while ClickHouse's disk stalled and exports backed up
+            # in memory. Normal hourly peaks are ~1.0-1.2Gi (p50 ~840Mi).
+            resources:
+              requests:
+                cpu: 100m
+                memory: 768Mi
+              # CPU limit raised 1 -> 2 on 2026-10-25: throttled in 5% of CPU
+              # periods over 7 days while averaging ~0.07 cores (peak 0.15).
+              # It bursts past one core for fractions of a second.
+              limits:
+                cpu: "2"
+                memory: 3Gi
+            # The chart's probes hit the health_check extension on :13133, which
+            # stays up even when the OTLP receivers aren't. On 2026-10-26 a slow
+            # start (~1.1s vs ~0.3s) let the OpAMP supervisor's default-config
+            # apply land after the real config's, replacing the instance that
+            # had :4317/:4318 with one that had none. The pod stayed Ready, the
+            # supervisor said "Config has not changed" and never re-applied, and
+            # every push to otel.jakerobb.org returned 503 until a manual
+            # restart (false Packet loss alert from the missing Telegraf data).
+            # Probing :4318 itself makes Kubernetes restart it instead. The
+            # delay is generous: healthy boots have receivers up in <1s. The
+            # chart's 1.0 probes are plain objects, and the chart's default httpGet
+            # has to be nulled out for tcpSocket to be the only handler. That
+            # null is in argocd/helm-values/signoz-nulls.yaml (a valueFiles
+            # entry), not here: nulls in valuesObject or values never reach Helm.
+            livenessProbe:
+              tcpSocket:
+                port: 4318
+              initialDelaySeconds: 30
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
+            readinessProbe:
+              tcpSocket:
+                port: 4318
+              initialDelaySeconds: 5
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
+            config:
+              processors:
+                # Chart default is timeout: 1s with send_batch_size: 50000.
+                # At homelab volume the size threshold is never reached, so it
+                # flushes every second: ~1 INSERT/sec into each of logs_v2,
+                # tag_attributes_v2 and friends, each creating a tiny part
+                # that ClickHouse then has to merge over and over (logs_v2's
+                # skip indexes make those merges expensive). 10s cuts part
+                # creation ~10x. The trade-off is up to 10s extra delay before
+                # a log line shows up in SigNoz, which doesn't matter here.
+                batch:
+                  timeout: 10s
+              receivers:
+                prometheus:
+                  config:
+                    scrape_configs:
+                      - job_name: federate-kube-prometheus-stack
+                        scrape_interval: 60s
+                        honor_labels: true
+                        metrics_path: /federate
+                        params:
+                          # A catch-all `{__name__=~".+"}` matcher silently
+                          # returns zero bytes against this Prometheus's
+                          # /federate endpoint (confirmed live: HTTP 200, empty
+                          # body) -- Prometheus's own docs discourage
+                          # replicating the whole dataset this way regardless.
+                          # Curated per-job selectors instead, matching exactly
+                          # what the task asked for (kube-state-metrics,
+                          # node-exporter, scheduler, controller-manager) --
+                          # deliberately NOT kubelet/cadvisor or apiserver,
+                          # confirmed live to balloon a single scrape to 67MB
+                          # (kubelet alone) vs. 11.6MB for this set, from
+                          # per-container-per-node cardinality that isn't part
+                          # of what was actually requested.
+                          match[]:
+                            - '{job="kube-state-metrics"}'
+                            - '{job="node-exporter"}'
+                            - '{job="kube-scheduler"}'
+                            - '{job="kube-controller-manager"}'
+                            # etcd health, for the "etcd" dashboard
+                            # (terraform/signoz/dashboard-etcd.tf). ~2,000
+                            # series per member.
+                            - '{job="kube-etcd"}'
+                            # UniFi metrics (manifests/unpoller/). Prometheus
+                            # keeps only 10 days, and these used to live in
+                            # InfluxDB long-term, so SigNoz holds the history.
+                            - '{job="unpoller"}'
+                            # Both UPSes (manifests/nut-exporter/), which used
+                            # to live in InfluxDB long-term too. ~100 series.
+                            - '{job="nut-exporter"}'
+                            # restock-radar's poller health and counters
+                            # (manifests/restock-radar/), for the "Restock
+                            # Radar stalled" alert in SigNoz. ~15 series.
+                            - '{job="restock-radar"}'
+                            # external-dns sync timestamps and error counters
+                            # (the chart's ServiceMonitor), for history past
+                            # Prometheus's 10 days. ~80 series.
+                            - '{job="external-dns"}'
+                            # Blackbox probes (manifests/blackbox-exporter/):
+                            # reachability and latency of the gateway apps, the
+                            # health checks and ntfy, plus the exporter itself.
+                            # ~900 series.
+                            - '{job=~"blackbox-.+"}'
+                            # Pool and dataset usage from the NAS
+                            # (manifests/truenas-exporter/), for capacity trends.
+                            # ~15 series.
+                            - '{job="truenas-exporter"}'
+                            # Certificate expiry and renewal times
+                            # (manifests/deploy-alerts/cert-manager-podmonitor.yaml).
+                            # The job label is namespace/name for a PodMonitor.
+                            # ~150 series.
+                            - '{job="cert-manager/cert-manager"}'
+                            - 'up'
+                        static_configs:
+                          - targets:
+                              - kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+              service:
+                pipelines:
+                  metrics:
+                    receivers: [otlp, prometheus]
+    - repoURL: https://github.com/jakerobb/homelab.git
+      targetRevision: main
+      ref: values
   destination:
     server: https://kubernetes.default.svc
     namespace: signoz

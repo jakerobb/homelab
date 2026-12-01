@@ -1,0 +1,15 @@
+# Values for the signoz Application that must be null. They can't go in the
+# Application's valuesObject or values: the API server prunes nulls from
+# valuesObject (it's a CRD field), and Argo merges `values` into valuesObject
+# before Helm sees either, so the null is lost either way. A valueFiles entry
+# reaches Helm as its own -f file, and valuesObject is applied after it.
+# This directory is outside argocd/apps on purpose: the root app syncs every
+# YAML file under argocd/apps as a Kubernetes manifest.
+otelCollector:
+  # The chart defaults to httpGet probes; ours are tcpSocket (see the comment
+  # on otelCollector.livenessProbe in argocd/apps/signoz/application.yaml), and a
+  # probe may have only one handler.
+  livenessProbe:
+    httpGet: null
+  readinessProbe:
+    httpGet: null
