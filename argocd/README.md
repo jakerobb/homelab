@@ -1463,8 +1463,10 @@ have the details. What this repo does about it, in `argocd/apps/signoz/applicati
   `commonAnnotations`), `clickhouse.zookeeper` is top-level `zookeeper`,
   `signoz`/`otelCollector` `securityContext` is `containerSecurityContext`, and
   the collector's `custom*Probe` keys are now plain `livenessProbe` and
-  `readinessProbe` (with `httpGet: null` so the `:4318` TCP probe stays the
-  only handler). `helm template` fails loudly on most moved keys, so CI's
+  `readinessProbe` (with `httpGet: null`, in the Application's `helm.values`
+  string rather than `valuesObject`: the API server prunes nulls from CRD
+  fields, so a null in `valuesObject` never reaches Helm, and the chart's
+  default `httpGet` would sit beside our `tcpSocket`). `helm template` fails loudly on most moved keys, so CI's
   render step catches a missed one.
 - **ZooKeeper is kept on purpose.** The chart's new default is ClickHouse
   Keeper. Syncing on that default would start ClickHouse on an empty

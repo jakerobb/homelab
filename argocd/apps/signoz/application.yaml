@@ -43,6 +43,15 @@ spec:
     targetRevision: 1.0.0
     helm:
       releaseName: signoz
+      # Only for keys that must be null. The API server prunes nulls from
+      # valuesObject (it's a CRD field), so a null there silently does
+      # nothing. valuesObject is merged over this.
+      values: |
+        otelCollector:
+          livenessProbe:
+            httpGet: null
+          readinessProbe:
+            httpGet: null
       valuesObject:
         global:
           storageClass: hexos-iscsi
@@ -243,10 +252,11 @@ spec:
           # restart (false Packet loss alert from the missing Telegraf data).
           # Probing :4318 itself makes Kubernetes restart it instead. The
           # delay is generous: healthy boots have receivers up in <1s. The
-          # chart's 1.0 probes are plain objects; `httpGet: null` drops the default
-          # handler so tcpSocket is the only one.
+          # chart's 1.0 probes are plain objects, and the chart's default httpGet
+          # has to be nulled out for tcpSocket to be the only handler. That
+          # null is in `helm.values` above, not here: the API server prunes
+          # nulls from an Application's valuesObject, so they never reach Helm.
           livenessProbe:
-            httpGet: null
             tcpSocket:
               port: 4318
             initialDelaySeconds: 30
@@ -254,7 +264,6 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 3
           readinessProbe:
-            httpGet: null
             tcpSocket:
               port: 4318
             initialDelaySeconds: 5
