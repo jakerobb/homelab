@@ -40,7 +40,7 @@ spec:
   sources:
     - repoURL: https://charts.signoz.io
       chart: signoz
-      targetRevision: 1.0.0
+      targetRevision: 1.0.1
       helm:
         releaseName: signoz
         valueFiles:
