@@ -27,7 +27,7 @@ ARG KUBECONFORM_VERSION=v0.8.0
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 ARG KUBECTL_VERSION=v1.37.3
 # renovate: datasource=github-releases depName=koalaman/shellcheck
-ARG SHELLCHECK_VERSION=v0.11.0
+ARG SHELLCHECK_VERSION=v0.12.0
 # renovate: datasource=github-releases depName=rhysd/actionlint
 ARG ACTIONLINT_VERSION=v1.7.12
 # renovate: datasource=node-version depName=node
