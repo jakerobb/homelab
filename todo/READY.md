@@ -267,3 +267,45 @@ Found while checking what the alerts and the cluster's history show. The alerts 
   ntfy. A small CronJob could publish a message, poll to confirm ntfy stored it, and ping a second Healthchecks check.
 - **Optional: a B2-side freshness check.** The Cloud Sync failure alert is live (see [`DONE.md`](DONE.md)); it can't notice a sync
   that succeeds but copies nothing new. A check that the newest object in the bucket is under 36 hours old would.
+
+## ArgoCD automated sync for its own chart
+
+**Unblocked (2026-12-02):** the wait was for a few ArgoCD upgrades going cleanly through the manual sync (adopted
+2026-10-18; see "Upgrading ArgoCD itself" in [`../argocd/README.md`](../argocd/README.md#upgrading-argocd-itself)). Many
+argo-cd chart bumps have merged since (10.11.x to 10.20.2), and Argo is Synced and Healthy on v3.6.3; confirm that none
+of those syncs went badly. Then consider `syncPolicy.automated` on
+[`../argocd/apps/argocd/application.yaml`](../argocd/apps/argocd/application.yaml) so a merged Renovate bump is the whole
+deploy. The case for it is a smaller blast radius than Cilium's (a broken Argo stops deploys, it doesn't take the network
+down); the case against is that auto-sync keeps re-applying a bad version to a controller that can't revert it. Cilium
+stays manual either way. Also rehearse the `helm install` recovery path first (noted in the README as untested since
+adoption).
+
+## Linode workload migration
+**Unblocked (2026-12-02):** the Mac Studio worker is in the cluster, and what's left in Compose on rpi5-1 stays there by
+design. (This was waiting on the Studio being online and all home workloads being moved.)
+
+I have a Kubernetes cluster running in Linode (LKE). It runs my personal website and some apps I built. It's massive
+overkill and costs way too much money. When all of the home workloads have been moved and the Mac Studio is online, 
+there will be enough resources in-house to move almost all of that off the cloud. My intention is to serve the static 
+content from their smallest static instance (used to be called a Nanode, $5/month) and serve APIs from the house. This 
+is not normally something I'd recommend, but I have like four users and no uptime guarantees, so I feel good about it.
+That $85/month saved will go a long way toward paying for the Mac Studio!
+
+Also, this setup is constantly emailing me about high CPU usage and container restarts. I have not had time to 
+investigate, but my plan is to eliminate most of it anyway. Every time I check the website itself, it seems fine.
+
+## Memory requests for SigNoz's ClickHouse operator
+
+**Unblocked (2026-12-02):** since signoz chart 1.0.0 the operator comes from Altinity's `altinity-clickhouse-operator`
+subchart, which has `operator.resources` and `metrics.resources`. Both containers of `signoz-clickhouse-operator` still
+run with none (about 30Mi used together). Set requests under `altinity-clickhouse-operator` in
+[`../argocd/apps/signoz/application.yaml`](../argocd/apps/signoz/application.yaml), from real usage.
+
+## Decide whether to fork go-sdk and the 1Password SDK
+
+**Due since 2026-12-01.** Neither upstream has moved since our 2026-10-07 replies:
+[extism/go-sdk#102](https://github.com/extism/go-sdk/issues/102),
+[onepassword-sdk-go#288](https://github.com/1Password/onepassword-sdk-go/issues/288) and
+[external-secrets#6941](https://github.com/external-secrets/external-secrets/issues/6941) are all open. Weigh forking
+against `manifests/eso-restarter/` covering it: no wedge since the current ESO pod started on 2026-11-25. Background is in
+[`FUTURE.md`](FUTURE.md) ("Follow up on the 1Password SDK stack-leak reports").

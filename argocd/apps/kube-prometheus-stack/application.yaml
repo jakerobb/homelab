@@ -511,11 +511,12 @@ spec:
                   accessModes: ["ReadWriteOnce"]
                   resources:
                     requests:
-                      # 20Gi (was 10Gi): at 10Gi the volume reached ~85% full
-                      # (2026-09-30) with the 10d retention window still
-                      # filling; ~240k series grow it ~0.4GB/12h. Expanded
-                      # in place (hexos-iscsi allows volume expansion).
-                      storage: 20Gi
+                      # 30Gi (was 20Gi, and 10Gi before that): the 10d window
+                      # reached about 17GiB (88%) on 2026-12-02, up from
+                      # 10.4GB on 10-05. Raising this doesn't resize the
+                      # existing PVC; patch it by hand (hexos-iscsi allows
+                      # volume expansion).
+                      storage: 30Gi
         prometheus-node-exporter:
           # The chart defaults this to true. Not needed: node-exporter reads
           # the host's /proc through the --path.procfs hostPath mount, and a
