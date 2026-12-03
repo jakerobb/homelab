@@ -2902,9 +2902,12 @@ vision LLM). It's a trial. Deployed as [`apps/keystone/`](apps/keystone/applicat
   `deployment.yaml` for what enabling it would need.
 - **Discovery is off; adopt by IP.** UDP 10001 discovery is a broadcast and doesn't reach the UNVR on the Security VLAN.
 - **Vision model: Ollama on the Mac Studio host**, not in the cluster. The Studio worker VM has no GPU, so in-cluster
-  inference would be CPU-only. Ollama runs natively on macOS (Metal) at `192.168.102.22:11434`, outside IaC. A test pod
-  on the Studio node reached the host's own IP (2026-12-03), so the VM can reach it. If Ollama is down, captions fail
-  but search and adoption keep working.
+  inference would be CPU-only. Ollama (Homebrew) runs natively on macOS (Metal) at `192.168.102.22:11434`, under its
+  own LaunchAgent, [`scripts/studio-ollama/com.jakerobb.ollama.plist`](../scripts/studio-ollama/com.jakerobb.ollama.plist),
+  not `brew services`: brew rewrites its plist on every start, so `OLLAMA_HOST` never stuck and Ollama stayed on
+  127.0.0.1. It's a per-user agent, so it only runs once jakerobb is logged in. A vision request from the Studio node
+  worked on 2026-12-03 (9s with a cold model load). If Ollama is down, captions fail but search and adoption keep
+  working.
 - **Storage.** Two `hexos-iscsi` PVCs: `keystone-state` (10Gi: device identity, pinned Protect certs, rotated
   credentials, `activity.sqlite3`, ~1.6 GB of models) and `keystone-pgdata` (5Gi). No backup CronJob yet: losing state
   means re-adopting, and Protect can rebuild the embeddings with retroactive processing. Add one if it graduates
@@ -2919,23 +2922,23 @@ vision LLM). It's a trial. Deployed as [`apps/keystone/`](apps/keystone/applicat
 
 1. Before merging: create the `keystone-postgres` Secure Note in `homelab-k8s` with a concealed `admin-password` field
    (1Password's generator; letters and digits are safest). Without it the pod waits in `CreateContainerConfigError`.
-2. On the Mac Studio, install Ollama, make it listen on the LAN, and pull the model:
+2. On the Mac Studio, install Ollama, pull the model, and run it from the repo's LaunchAgent (listening on the LAN):
 
    ```bash
    brew install ollama
    ```
 
    ```bash
-   OLLAMA_HOST=0.0.0.0 brew services start ollama
+   cp scripts/studio-ollama/com.jakerobb.ollama.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.jakerobb.ollama.plist
    ```
 
    ```bash
    ollama pull qwen3.5:9b
    ```
 
-   If `brew services` doesn't carry `OLLAMA_HOST` through, set it in the service's plist
-   (`brew services info ollama` shows the path) and restart. Allow incoming connections if macOS asks. Check from
-   the jump box: `curl http://192.168.102.22:11434/api/tags`.
+   Don't also run `brew services start ollama`; both would want port 11434. After `brew upgrade ollama`, restart it
+   with `launchctl kickstart -k gui/$(id -u)/com.jakerobb.ollama`. Allow incoming connections if macOS asks. Check
+   from the jump box: `curl http://192.168.102.22:11434/api/tags`.
 3. UniFi firewall: the UNVR (`192.168.39.3`) must reach `192.168.102.36` on TCP 8080 and 5432, and the node must reach
    the UNVR on TCP 7442-7444. Scrypted already reaches Protect from the Server VLAN, so the outbound direction probably
    works; the Security → Server direction may need a rule.

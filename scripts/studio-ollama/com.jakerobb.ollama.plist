@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Ollama on the Mac Studio host (Metal GPU), serving the vision model Keystone uses for captions
+       (manifests/keystone/configmap.yaml; see argocd/README.md's keystone section).
+
+       Replaces Homebrew's own `brew services` plist, which can't carry OLLAMA_HOST: brew rewrites
+       its plist on every start and upgrade, so Ollama stayed on 127.0.0.1. The binary is the Homebrew
+       one (`brew upgrade ollama`, then `launchctl kickstart -k gui/$(id -u)/com.jakerobb.ollama`).
+
+       A per-user LaunchAgent (~/Library/LaunchAgents), like the brew service it replaces, so it only
+       runs once jakerobb is logged in. After a reboot that stops at the login window, Keystone keeps
+       working but its captions fail until someone logs in. -->
+  <key>Label</key>
+  <string>com.jakerobb.ollama</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/opt/ollama/bin/ollama</string>
+    <string>serve</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- All interfaces, so talos-worker-studio (and the rest of the Server VLAN) can reach it. -->
+    <key>OLLAMA_HOST</key>
+    <string>0.0.0.0:11434</string>
+    <!-- Carried over from the Homebrew formula's service. -->
+    <key>OLLAMA_FLASH_ATTENTION</key>
+    <string>1</string>
+    <key>OLLAMA_KV_CACHE_TYPE</key>
+    <string>q8_0</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>WorkingDirectory</key>
+  <string>/opt/homebrew/var</string>
+  <key>StandardOutPath</key>
+  <string>/opt/homebrew/var/log/ollama.log</string>
+  <key>StandardErrorPath</key>
+  <string>/opt/homebrew/var/log/ollama.log</string>
+</dict>
+</plist>
