@@ -13,7 +13,10 @@ data:
     log_level: INFO
 
     controller:
-      # The UNVR (unvr.lan), on the Security VLAN.
+      # The UNVR (unvr.lan), on the Security VLAN. It has two addresses, .2 and .3, and
+      # Protect answers on both. Keystone takes only one: it's the address Keystone dials,
+      # and adoption calls are accepted only from it. If the log says "Rejected ... from
+      # non-controller peer 192.168.39.2", switch this to .2.
       host: 192.168.39.3
       control_profile: device-service   # Protect 7.3+
       auto_pin_tls: true
@@ -21,9 +24,13 @@ data:
     device:
       hostname: keystone
       mgmt_port: 8080
-      # UDP 10001 discovery is a broadcast and doesn't cross from the Server VLAN to the
-      # UNVR's, so it's off; adopt Keystone by IP (192.168.102.36) in Protect instead.
-      discovery_enabled: false
+      # The Security VLAN address (networkattachment.yaml). Set explicitly: Keystone
+      # advertises it to Protect, answers discovery and joins the discovery multicast group
+      # on it, and the pod has two interfaces.
+      advertise_ip: 192.168.39.4
+      # UDP 10001 discovery, which is how Protect finds an AI Key to adopt. It works because
+      # the pod is on the UNVR's own L2 network through net1.
+      discovery_enabled: true
       # The adoption password is the factory ubnt/ubnt until Protect adopts Keystone and
       # rotates it; after that factory credentials are rejected.
 
@@ -50,8 +57,8 @@ data:
 
     web:
       enabled: true
-      # 0.0.0.0 so the Gateway can reach it on the node's IP. That also exposes the
-      # (unauthenticated) dashboard at 192.168.102.36:8088 on the Server VLAN; the
-      # keystone.jakerobb.org route is behind Authelia.
+      # 0.0.0.0 so the Gateway can reach it on the pod IP. The Security VLAN can reach it
+      # too, at 192.168.39.4:8088, without auth (Multus traffic bypasses Cilium policy);
+      # the keystone.jakerobb.org route is behind Authelia.
       bind_host: 0.0.0.0
       port: 8088

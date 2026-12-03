@@ -1,0 +1,36 @@
+# Keystone's second interface (net1, attached by Multus through the pod annotation in deployment.yaml): the Security
+# VLAN, where the UNVR is, so Protect's UDP 10001 discovery reaches Keystone and Protect connects to it there.
+#
+# `bridge` CNI plugin into br-sec, a Talos bridge whose only port is the VM's second NIC (enp0s8, on the Mac's vlan0:
+# tag 2 on en0). See talos/patches/studio-security-vlan.yaml and scripts/talos-vm-host/run-vm.sh. Talos ships the
+# `bridge` and `host-local` plugins, so nothing extra is installed. Not macvlan: Talos doesn't ship that plugin.
+#
+# A fixed address, 192.168.39.4: below the Security network's DHCP pool (which starts at .6), so no reservation
+# is needed. host-local with a one-address range is a static IP; its state lives in /run/cni (tmpfs), so a stale
+# allocation clears on reboot. No gateway: the pod's default route stays on the pod network (eth0), and only the
+# connected 192.168.39.0/24 route uses net1. ipMasq off so Protect sees the real source address.
+#
+# Traffic on net1 bypasses Cilium entirely, so networkpolicy.yaml doesn't cover it. To UniFi, 192.168.39.4 is an
+# ordinary Security VLAN device: other VLANs reach it through the gateway's zone rules, the Security VLAN directly.
+apiVersion: k8s.cni.cncf.io/v1
+kind: NetworkAttachmentDefinition
+metadata:
+  name: security-vlan
+  namespace: keystone
+spec:
+  config: |
+    {
+      "cniVersion": "0.3.1",
+      "name": "security-vlan",
+      "type": "bridge",
+      "bridge": "br-sec",
+      "isGateway": false,
+      "isDefaultGateway": false,
+      "ipMasq": false,
+      "hairpinMode": false,
+      "ipam": {
+        "type": "host-local",
+        "ranges": [[{"subnet": "192.168.39.0/24", "rangeStart": "192.168.39.4", "rangeEnd": "192.168.39.4"}]],
+        "dataDir": "/run/cni"
+      }
+    }

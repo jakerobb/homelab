@@ -25,6 +25,13 @@
     <string>en0</string>
     <key>VM_NIC_OPTS</key>
     <string>rx_queue_size=1024</string>
+    <!-- Second NIC on the Security VLAN, for Keystone's Multus attachment (see run-vm.sh). vlan0 is a macOS VLAN
+         interface (tag 2 on en0) with IPv4 and IPv6 off, created once with
+         `sudo networksetup -createVLAN Security en0 2`; see argocd/README.md's keystone section. -->
+    <key>BRIDGE_IF2</key>
+    <string>vlan0</string>
+    <key>VM_MAC2</key>
+    <string>02:00:00:00:02:36</string>
   </dict>
   <key>RunAtLoad</key>
   <true/>

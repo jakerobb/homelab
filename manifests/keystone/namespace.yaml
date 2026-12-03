@@ -1,11 +1,10 @@
 # Explicit, labeled Namespace, applied by the keystone Application
 # (argocd/apps/keystone/application.yaml) alongside the rest of this directory.
 #
-# `privileged` because the pod runs with hostNetwork (see deployment.yaml), and Talos
-# enforces `baseline` cluster-wide, which blocks hostNetwork.
+# No pod-security label: the cluster-wide `baseline` fits. The pod is on the pod network plus
+# a Multus attachment (it ran with hostNetwork, and this namespace was `privileged`, until
+# 2026-12-03), and the capabilities it adds (CHOWN, NET_BIND_SERVICE) are within baseline.
 apiVersion: v1
 kind: Namespace
 metadata:
   name: keystone
-  labels:
-    pod-security.kubernetes.io/enforce: privileged

@@ -31,9 +31,14 @@ machine:
   # (the new kernel never starts and QEMU spins at ~500% CPU, ignoring SIGTERM), so any reboot, including a plain
   # `talosctl reboot` or a config change that reboots, would wedge the VM. With kexec off the guest resets, QEMU
   # exits (-no-reboot) and launchd starts a fresh one. Applied live with --mode=no-reboot 2026-11-27 and verified.
+  #
+  # disable_ipv6 on enp0s8 and br-sec (the Security VLAN bridge, at the end of this file): the node must have no
+  # address there, IPv6 link-local and SLAAC included, so only Multus-attached pods are on that VLAN.
   sysctls:
     net.ipv6.conf.enp0s2.accept_ra_rt_info_max_plen: "64"
     kernel.kexec_load_disabled: "1"
+    net.ipv6.conf.enp0s8.disable_ipv6: "1"
+    net.ipv6.conf.br-sec.disable_ipv6: "1"
   # QEMU (HVF) under macOS on the Mac Studio, run as a root LaunchDaemon (scripts/studio-worker/). The
   # disk is virtio-blk, so /dev/vda. The shared worker.yaml template's install.image is stale and amd64-only,
   # so it's overridden: same Factory schematic as the Proxmox workers (iscsi-tools, util-linux-tools, kernel
@@ -61,3 +66,19 @@ machine:
           - bind
           - rshared
           - rw
+---
+# The Security VLAN (tag 2), for Keystone. The VM's second NIC (enp0s8: PCI slot 8, set in
+# scripts/talos-vm-host/run-vm.sh) is bridged on the Mac to vlan0, a macOS VLAN interface, so it carries that VLAN
+# untagged. It goes into this bridge with no address and no DHCP (being a bridge port is also what stops Talos's
+# implicit DHCP on it, which runs on any physical link the config doesn't mention, despite enp0s2 being listed above): the node itself stays off the Security VLAN, and only
+# pods attached through Multus's `bridge` CNI plugin get an address on it (manifests/keystone/networkattachment.yaml).
+# Talos's own `bridge` and `host-local` plugins are enough, so no extra CNI plugins are installed. Cilium doesn't adopt
+# the bridge as a device because it has no address (check `cilium-dbg status` after changes; see argocd/README.md's
+# keystone section). Applied live with --mode=no-reboot.
+apiVersion: v1alpha1
+kind: BridgeConfig
+name: br-sec
+links:
+  - enp0s8
+stp:
+  enabled: false

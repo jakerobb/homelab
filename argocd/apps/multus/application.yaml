@@ -1,0 +1,26 @@
+# Own Application rather than raw manifests under root: isolates multus's sync/health status. See argocd/README.md's
+# app-of-apps and Multus sections. Its CRD is installed by hand from manifests/multus-crds/ (blanket CRD rule).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: multus
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/jakerobb/homelab.git
+    targetRevision: main
+    path: manifests/multus
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m

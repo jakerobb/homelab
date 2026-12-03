@@ -2882,7 +2882,7 @@ Nothing else depends on it.
 
 ## keystone (new, deployed 2026-12-03)
 
-[Keystone](https://github.com/seeARMS/keystone) 0.1.1 is a virtual UniFi Protect **AI Key**: the UNVR adopts it like
+[Keystone](https://github.com/seeARMS/keystone) is a virtual UniFi Protect **AI Key**: the UNVR adopts it like
 Ubiquiti hardware, and local models provide Find Anything search (CLIP embeddings in pgvector) and AI event captions (a
 vision LLM). It's a trial. Deployed as [`apps/keystone/`](apps/keystone/application.yaml) →
 [`manifests/keystone/`](../manifests/keystone/), with the dashboard at `keystone.jakerobb.org`.
@@ -2890,17 +2890,36 @@ vision LLM). It's a trial. Deployed as [`apps/keystone/`](apps/keystone/applicat
 - **Bare manifests.** Upstream ships only a Docker Compose file (and an Unraid template), no chart. Its two services
   (`keystone` and `keystone-postgres`, both `network_mode: host`) become one pod, with PostgreSQL as a native sidecar
   whose startupProbe stands in for Compose's `depends_on: service_healthy`. Images are upstream's multi-arch GHCR
-  builds, pinned by tag and digest.
-- **Host network, pinned to `talos-worker-studio`.** Protect expects every port at one address: it adopts Keystone over
-  HTTPS on 8080 and reads the Find Anything database on 5432, and Keystone dials Protect on 7442-7444. With
-  `hostNetwork` that address is the node's, `192.168.102.36`, so the pod is pinned there (a move would change the
-  device's IP under Protect). The namespace is `privileged` for that reason, like Scrypted. No NetworkPolicy, since
-  pod policy can't restrict a `hostNetwork` pod. Checked before deploying: nothing on the Studio node listens on 5432,
-  8080 or 8088.
+  builds, pinned by tag and digest: currently commit `f886e1b` (after 0.1.2; see the image comment in
+  `deployment.yaml`). Renovate can't compare `sha-*` tags, so move both images back to a version tag by hand once a
+  release includes it.
+- **On the Security VLAN, through Multus.** Protect finds an AI Key to adopt with Ubiquiti's UDP 10001 discovery, a
+  broadcast that only works on its own L2 network, then connects to it on 8080 (adoption) and 5432 (the Find Anything
+  database), and Keystone dials Protect on 7442-7444. The pod's default network is the normal pod network (Gateway,
+  DNS, Ollama, model downloads), and a second interface, `net1`, puts it on the Security VLAN at `192.168.39.4` (below
+  the DHCP pool, which starts at `.6`). How that's plumbed: the Mac's `vlan0` (a macOS VLAN interface, tag 2 on `en0`,
+  with IPv4 and IPv6 off) → the Studio VM's second NIC, `enp0s8` ([`run-vm.sh`](../scripts/talos-vm-host/run-vm.sh))
+  → a Talos bridge, `br-sec`, with no address on the node
+  ([`studio-security-vlan.yaml`](../talos/patches/studio-security-vlan.yaml)) → the pod, via Multus and the `bridge`
+  CNI plugin ([`networkattachment.yaml`](../manifests/keystone/networkattachment.yaml)). Pinned to
+  `talos-worker-studio`, the only node with `br-sec` and Multus.
+- **Why not the first design.** It ran with `hostNetwork` on the Server VLAN, with a UniFi rule letting the UNVR reach
+  `192.168.102.36` on 8080 and 5432. Protect listed the device, because Keystone announces itself to Protect on 7442
+  before adoption, but adoption failed instantly and Protect never contacted the node (packet captures on the node
+  showed nothing on any port). There's no adopt-by-IP option in Protect's UI for an AI Key, so discovery has to work.
+  That UniFi rule is no longer used.
+- **Trade-off.** `net1` traffic bypasses Cilium, so [`networkpolicy.yaml`](../manifests/keystone/networkpolicy.yaml)
+  covers only the pod network. On the UniFi side `192.168.39.4` is an ordinary Security VLAN device: traffic from other
+  VLANs goes through the gateway and its zone rules, while devices on the Security VLAN itself (the UNVR, cameras)
+  reach it directly, on 8080, 8088 (the dashboard, without auth) and 5432 (pg_hba allows only the UNVR's
+  `unifi-protect` login). What's new is that one pod is on both networks: a compromised Keystone could relay between
+  the pod network and the Security VLAN without going through the gateway. Only this pod is on that VLAN, not the node.
 - **AI Key only.** Keystone's virtual AI Port (ONVIF cameras, port 443) is off; there's a real AI Port. With it off, every
   port is above 1024, so the container keeps `allowPrivilegeEscalation: false`; see the comment in
   `deployment.yaml` for what enabling it would need.
-- **Discovery is off; adopt by IP.** UDP 10001 discovery is a broadcast and doesn't reach the UNVR on the Security VLAN.
+- **The UNVR has two addresses**, `.2` and `.3`. pg_hba allows Protect's login from both (the initdb script took a list;
+  `.2` was added to the live `pg_hba.conf` by hand). Keystone itself takes only one controller address (`.3`): if its
+  log says "Rejected … from non-controller peer 192.168.39.2", switch `controller.host` to `.2`.
 - **Vision model: Ollama on the Mac Studio host**, not in the cluster. The Studio worker VM has no GPU, so in-cluster
   inference would be CPU-only. Ollama (Homebrew) runs natively on macOS (Metal) at `192.168.102.22:11434`, under its
   own LaunchAgent, [`scripts/studio-ollama/com.jakerobb.ollama.plist`](../scripts/studio-ollama/com.jakerobb.ollama.plist),
@@ -2912,16 +2931,14 @@ vision LLM). It's a trial. Deployed as [`apps/keystone/`](apps/keystone/applicat
   credentials, `activity.sqlite3`, ~1.6 GB of models) and `keystone-pgdata` (5Gi). No backup CronJob yet: losing state
   means re-adopting, and Protect can rebuild the embeddings with retroactive processing. Add one if it graduates
   from a trial.
-- **Auth.** The dashboard has no login of its own, so the route uses Authelia forward-auth (`two_factor`). It's also
-  listening on the node at `192.168.102.36:8088` without auth, since the Gateway reaches it on the node's IP, like
-  Home Assistant's and Scrypted's ports.
+- **Auth.** The dashboard has no login of its own, so the route uses Authelia forward-auth (`two_factor`).
 - **Secret.** `keystone-postgres` (ESO, from the `keystone-postgres` Secure Note's `admin-password` field) is the
   PostgreSQL superuser password. pg_hba allows it only from localhost. Postgres reads it only at first initdb.
 
 ### Setup
 
-1. Before merging: create the `keystone-postgres` Secure Note in `homelab-k8s` with a concealed `admin-password` field
-   (1Password's generator; letters and digits are safest). Without it the pod waits in `CreateContainerConfigError`.
+1. Create the `keystone-postgres` Secure Note in `homelab-k8s` with a concealed `admin-password` field (1Password's
+   generator; letters and digits are safest). Without it the pod waits in `CreateContainerConfigError`.
 2. On the Mac Studio, install Ollama, pull the model, and run it from the repo's LaunchAgent (listening on the LAN):
 
    ```bash
@@ -2939,13 +2956,102 @@ vision LLM). It's a trial. Deployed as [`apps/keystone/`](apps/keystone/applicat
    Don't also run `brew services start ollama`; both would want port 11434. After `brew upgrade ollama`, restart it
    with `launchctl kickstart -k gui/$(id -u)/com.jakerobb.ollama`. Allow incoming connections if macOS asks. Check
    from the jump box: `curl http://192.168.102.22:11434/api/tags`.
-3. UniFi firewall: the UNVR (`192.168.39.3`) must reach `192.168.102.36` on TCP 8080 and 5432, and the node must reach
-   the UNVR on TCP 7442-7444. Scrypted already reaches Protect from the Server VLAN, so the outbound direction probably
-   works; the Security → Server direction may need a rule.
-4. Merge. The first start downloads models, so give the pod a few minutes, then check
-   `kubectl -n keystone logs deploy/keystone -c keystone`.
-5. In UniFi Protect → UniFi Devices, adopt the AI Key at `192.168.102.36` (factory credentials `ubnt` / `ubnt`; Protect
-   rotates them). Then enable AI features under Protect → Settings → Intelligence. Find Anything needs Protect 7.3+.
+3. The Security VLAN plumbing and Multus, in order. See [Multus](#multus-added-2026-12-03) below.
+4. In UniFi Protect → UniFi Devices, adopt the discovered AI Key (factory credentials `ubnt` / `ubnt`; Protect rotates
+   them). Then enable AI features under Protect → Settings → Intelligence. Find Anything needs Protect 7.3+.
+
+## Multus (added 2026-12-03)
+
+[Multus](https://github.com/k8snetworkplumbingwg/multus-cni) v4.3.2 (thick plugin) lets a pod have more than one
+network interface. Cilium stays every pod's default network; Multus adds the interfaces a pod asks for in its
+`k8s.v1.cni.cncf.io/networks` annotation, from a NetworkAttachmentDefinition. Today only Keystone uses it, for its
+Security VLAN interface. Deployed as [`apps/multus/`](apps/multus/application.yaml) →
+[`manifests/multus/`](../manifests/multus/), upstream's `multus-daemonset-thick.yml` with the changes listed in
+`daemonset.yaml`, in `kube-system`.
+
+- **Only on `talos-worker-studio`.** The DaemonSet has a nodeSelector, so the other nodes keep Cilium as their only CNI.
+- **Cilium `cni.exclusive: false`** ([`talos/cilium/values.yaml`](../talos/cilium/values.yaml)). By default Cilium
+  renames every other CNI config away (`*.cilium_bak`), which would silently disable Multus's `00-multus.conf`. It
+  takes effect when each agent restarts.
+- **No extra CNI plugins.** Talos ships `bridge` and `host-local`, which the Keystone attachment uses. Talos doesn't
+  ship `macvlan`, hence a Talos bridge rather than macvlan.
+- **CRD by hand.** The NetworkAttachmentDefinition CRD is in [`manifests/multus-crds/`](../manifests/multus-crds/), outside
+  any Application (blanket CRD rule).
+- **Removing it.** Deleting the DaemonSet leaves `/etc/cni/net.d/00-multus.conf` on the node, which the kubelet keeps
+  using, so new pods there fail. Delete that file first (a privileged pod with the hostPath; Talos has no shell).
+
+### Rollout (Keystone's Security VLAN)
+
+Run `kubectl` and `talosctl` on the jump box. Steps 1-4 happen before merging.
+
+1. **Mac VLAN interface** (done 2026-12-03): `sudo networksetup -createVLAN Security en0 2` (it got a DHCP lease on
+   the Security VLAN, proving the tagged VLAN reaches the port), then IP off for it, so the Mac itself isn't on that
+   VLAN:
+
+   ```bash
+   sudo networksetup -setv4off "Security Configuration"
+   ```
+
+   ```bash
+   sudo networksetup -setv6off "Security Configuration"
+   ```
+
+2. **The bridge first**, before the NIC exists (Talos accepts a bridge naming a link it doesn't have yet):
+
+   ```bash
+   talosctl patch machineconfig -n 192.168.102.36 -p @talos/patches/studio-security-vlan.yaml --mode=no-reboot
+   ```
+
+   Order matters. Talos runs DHCP on any physical link its config doesn't mention, even with another interface listed.
+   On 2026-12-03 the NIC came up first, got a Security VLAN lease (`192.168.39.7`) and a default route via
+   `192.168.39.1`, which kept Talos from installing the normal one via `enp0s2`. Time sync then failed, the kubelet
+   sat at "Waiting for time sync", and the node stayed `NotReady` until this patch made `enp0s8` a bridge port.
+3. **The VM's second NIC.** Drain the node, then on the Mac, from a checkout of this branch, reinstall the VM's
+   LaunchDaemon (it restarts the VM):
+
+   ```bash
+   kubectl drain talos-worker-studio --ignore-daemonsets --delete-emptydir-data --timeout=300s
+   ```
+
+   ```bash
+   ./scripts/studio-worker/install.sh
+   ```
+
+   When the node is `Ready`, confirm the NIC is in the bridge and the node has no address on it (the second command's
+   output should be empty), then `kubectl uncordon talos-worker-studio`:
+
+   ```bash
+   talosctl -n 192.168.102.36 get links | grep -E 'enp0s8|br-sec'
+   ```
+
+   ```bash
+   talosctl -n 192.168.102.36 get addresses | grep -E 'br-sec|enp0s8'
+   ```
+
+   QEMU bridged `vlan0` fine on 2026-12-03. If it ever won't start, `/var/log/talos-worker-studio.log` says why;
+   reinstall from `main` to roll back. Until this branch merges, host-deploy alerts that the installed launcher and plist
+   don't match `main`; that's expected, and clears on merge.
+4. **The CRD:** `kubectl create -f manifests/multus-crds/`.
+5. **Merge.** `multus` and `keystone` auto-sync. Cilium is manual: Sync it in ArgoCD, then restart the Studio's agent so
+   it reads `cni.exclusive: false`, then Multus (to rewrite its config in case Cilium renamed it), then Keystone:
+
+   ```bash
+   kubectl -n kube-system delete pod -l k8s-app=cilium --field-selector spec.nodeName=talos-worker-studio
+   ```
+
+   ```bash
+   kubectl -n kube-system delete pod -l name=multus
+   ```
+
+   ```bash
+   kubectl -n keystone delete pod -l app.kubernetes.io/name=keystone
+   ```
+
+6. **Check:**
+   - `talosctl -n 192.168.102.36 ls /etc/cni/net.d` shows `00-multus.conf` (not `.cilium_bak`).
+   - Cilium still uses only `enp0s2` on the node: `cilium-dbg status` in the Studio's agent, `KubeProxyReplacement` line.
+   - Keystone's log says it's ready with `IP=192.168.39.4`, and its discovery line advertises `192.168.39.4`.
+7. Adopt in Protect (Setup step 4), then delete the old "Allow NVR to talk to Keystone" UniFi firewall rule.
 
 ## Unbound (in-cluster copy, deployed 2026-09-29)
 
