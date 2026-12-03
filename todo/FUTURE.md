@@ -133,3 +133,16 @@ npm 11).
 `npx -p node@24 -p npm@<fixed version> -- npm install --package-lock-only`. If it succeeds, remove the `constraints`
 block and the `renovate-config` package rule from `restock-radar`'s `renovate.json`, and delete this item. No target
 date; this depends on upstream.
+
+## Pi 5 Talos upgrades past v1.14.5 (fork v1.14.7-1 breaks boot)
+
+**Waiting on:** a fix or answer on
+[yama6a/talos-raspberry-pi5#74](https://github.com/yama6a/talos-raspberry-pi5/issues/74) (reported 2026-12-03), or a
+release newer than `v1.14.7-1`. The three control planes and `talos-worker-3` stay on v1.14.5 until then; the other
+workers are on v1.14.7. Background and recovery steps:
+[`../talos/README.md`](../talos/README.md#pi-5-fork-v1147-1-breaks-boot).
+
+**To check:** `gh issue view 74 -R yama6a/talos-raspberry-pi5 --comments` and
+`gh release list -R yama6a/talos-raspberry-pi5 --limit 5`. A newer release alone doesn't prove it's fixed: try it on
+`talos-worker-3` first, with a Pi OS SD card and console access at hand, before any control plane (take an etcd
+snapshot before those). No target date; this depends on upstream.

@@ -2,10 +2,11 @@
 
 ## Current state
 
-_(as of 2026-11-12)_
+_(as of 2026-12-03)_
 
-- **Talos v1.14.6** on the three Image Factory workers (`talos-worker-1`, `talos-worker-mbp`, `talos-worker-studio`); **v1.14.5** on the four
-  Pi 5 nodes (3 control planes and `talos-worker-3`), which wait for the fork to publish a v1.14.6 build. **Kubernetes v1.37.3**.
+- **Talos v1.14.7** on the three Image Factory workers (`talos-worker-1`, `talos-worker-mbp`, `talos-worker-studio`); **v1.14.5** on the four
+  Pi 5 nodes (3 control planes and `talos-worker-3`). **Don't upgrade a Pi node with the fork's `v1.14.7-1`:** it broke
+  `talos-worker-3`'s boot (see "Pi 5: fork v1.14.7-1 breaks boot"). **Kubernetes v1.37.3**.
   Upgrade procedure: [`../skills/rolling-node-change/instructions.md`](../skills/rolling-node-change/instructions.md).
 - 3-node control plane on Raspberry Pi 5 (4GB), already installed and working.
   Control planes use a **custom installer image**, `ghcr.io/yama6a/talos-raspberry-pi5:v1.14.5-1`,
@@ -24,8 +25,8 @@ _(as of 2026-11-12)_
   **Any amd64 worker (e.g. the MS-A2 Talos VM) must use a Factory schematic image
   (`factory.talos.dev/installer/<schematic-id>:<version>`) — `ghcr.io/siderolabs/installer` doesn't
   exist for recent releases, and the rpi5 installer image must never be reused for amd64 hardware.**
-  Currently `factory.talos.dev/installer/85824046c9070c5b1dbcd4c6673157d7cd6d78785c10c3dc03a1b0f2a50c1615:v1.14.6`
-  (on v1.14.6 now; the `iscsi-tools` + `util-linux-tools` schematic, plus the kernel-log arg — see "iscsi-tools extension" and
+  Currently `factory.talos.dev/installer/85824046c9070c5b1dbcd4c6673157d7cd6d78785c10c3dc03a1b0f2a50c1615:v1.14.7`
+  (on v1.14.7 now; the `iscsi-tools` + `util-linux-tools` schematic, plus the kernel-log arg — see "iscsi-tools extension" and
   "Talos kernel logs" below), confirmed against both workers' live `get extensions` output and persisted in machine
   config as of 2026-10-05. (Before that: `613e1592…`, the same extensions without the kernel arg.)
 - CNI: Cilium — version tracked in
@@ -449,7 +450,7 @@ fix the firmware remotely. The runnable scripts, including a read-only dry-run v
 Control planes one at a time, with an `etcd-snapshot-backup.sh` run first. Checks after each node are in
 [`../skills/rolling-node-change/instructions.md`](../skills/rolling-node-change/instructions.md).
 
-0. **Check the ESP is big enough:** `talos/tools/upgrade/check-esp.sh <node-ip>` (see "ESP size" below). Never upgrade a
+0. **Check that the target tag is known good** (see "Pi 5: fork v1.14.7-1 breaks boot"), **and that the ESP is big enough:** `talos/tools/upgrade/check-esp.sh <node-ip>` (see "ESP size" below). Never upgrade a
    node that fails it.
 1. If the node's firmware isn't fixed yet, patch it and power-cycle it as above. Otherwise skip this step.
 2. Build the combined image on rpi5-1 (arm64, so no cross-compilation) and push it to `ttl.sh`, tagged `:24h` (the
@@ -470,23 +471,50 @@ Recoverable but physical; it isn't a re-run-the-command fix. See the fork's
 Workers use the Image Factory instead: `talosctl upgrade --image factory.talos.dev/installer/<schematic-id>:<version>`.
 `ghcr.io/siderolabs/installer:<version>` doesn't exist for recent releases.
 
+## Pi 5: fork v1.14.7-1 breaks boot
+
+Reported upstream as [yama6a/talos-raspberry-pi5#74](https://github.com/yama6a/talos-raspberry-pi5/issues/74); progress
+is tracked in [`../todo/FUTURE.md`](../todo/FUTURE.md). **Until it's resolved, leave every Pi 5 node on v1.14.5.**
+
+On 2026-11-25, upgrading `talos-worker-3` from v1.14.5 to a combined image built on `v1.14.7-1` left it boot-looping
+with no network link. `v1.14.7-1` ships a different Raspberry Pi device-tree and overlay set from `v1.14.5-1`, and the
+install writes it to the ESP.
+
+- The v1.14.7 kernel (6.18.65) stopped at `rp1_pci 0002:01:00.0: enabling device` and reset.
+- The v1.14.5 kernel (6.18.58), booted with the new device trees, logged `clk_rp1_xosc` not found and `rp1_pci` probe
+  error -22. It found no NVMe or NIC and sat in maintenance mode.
+- Not tested: the v1.14.7 kernel with the old device trees.
+
+**Rolling back the kernel alone isn't enough; the device trees have to go back too.** How `talos-worker-3` was recovered:
+
+1. Boot the Pi from a Raspberry Pi OS SD card.
+2. On the NVMe's `BOOT` partition (`nvme0n1p3`), set `default` in `grub/grub.cfg` to the v1.14.5 slot.
+3. On the ESP (`nvme0n1p1`), back up the `*.dtb` files and `overlays/`, then replace them with the ones in the
+   `v1.14.5-1` image's firmware boot tree. Leave `config.txt`, `u-boot.bin` and `EFI/` alone.
+4. Remove the SD card and boot.
+
+`talos-worker-3`'s other GRUB slot still holds v1.14.7. Don't select it.
+
 ## ESP size
 
-The ESP (the FAT32 `EFI` partition holding the UKI, systemd-boot, `u-boot.bin` and the overlays) has to hold the whole
-new Pi 5 boot image, about 103 MiB for v1.14.7, before the old one is removed. Measured 2026-11-26:
+The ESP is the FAT32 `EFI` partition holding `u-boot.bin`, the device trees, overlays and the bootloader. On nodes that
+boot a UKI with systemd-boot, it also has to hold the new UKI (about 103 MiB for a v1.14.7 Pi 5 build) before the old
+one is removed. Measured 2026-11-26:
 
 | Node | ESP |
 |---|---|
 | control planes, `talos-worker-1` | 2.2 GB |
 | `talos-worker-3` | 99 MiB |
 
-`talos-worker-3` was written with `dd` from the fork's raw image (see its section), which carries a small fixed ESP. The
-control planes' much larger ESPs most likely come from being provisioned through the installer. The v1.14.7 upgrade
-removed worker-3's old UKI, ran out of room writing the new one and left a node with no kernel, which then looped on
-boot. Recovering it means a reflash and rejoin (see "If a node doesn't come back" above).
+`talos-worker-3` was written with `dd` from the fork's raw image (see its section), which carries a small fixed ESP. It
+also uses a different layout: GRUB, with kernels in A/B slots on a separate 2 GB `BOOT` partition, so its small ESP
+doesn't need to hold a kernel. An earlier version of this section blamed the failed v1.14.7 upgrade on the ESP running
+out of room. That was wrong; see "Pi 5: fork v1.14.7-1 breaks boot".
 
 - **Preflight:** [`tools/upgrade/check-esp.sh`](tools/upgrade/check-esp.sh) `<node-ip>` reads the partition size over
   the Talos API and fails under 400 MiB. [`tools/upgrade/upgrade-node.sh`](tools/upgrade/upgrade-node.sh) runs it first.
+  It checks size only, so it fails `talos-worker-3` regardless of layout, and passing it says nothing about whether an
+  image boots.
 - **Provisioning a Pi node:** don't `dd` the raw image. Boot Talos in maintenance mode and `apply-config` with the
   combined image as `install.image`, so the installer lays out the disk. Expect the same 2.2 GB ESP as the control planes
   (untested on worker-3 so far; check with the preflight afterwards).
@@ -1199,7 +1227,8 @@ decoupled name (the Mac Studio's worker is `talos-worker-studio`, named for its 
 
 - **Address:** `192.168.102.35`, MAC `88:a2:9e:2b:0c:2d` (UniFi DHCP reservation). `.33` is TrueNAS, so the next
   free `.3x` slot was used rather than the `.21`-`.29` "physical host" range, matching `talos-worker-mbp` (`.34`).
-- **ESP is only 99 MiB** because of how it was written. See "ESP size"; this blocked its v1.14.7 upgrade.
+- **ESP is only 99 MiB** and it boots through GRUB, because of how it was written. See "ESP size". It's on v1.14.5;
+  its v1.14.7 upgrade failed (see "Pi 5: fork v1.14.7-1 breaks boot").
 - **Image:** the control planes' Pi 5 image, `ghcr.io/yama6a/talos-raspberry-pi5` `v1.14.2-1`, written as a raw disk
   image (`metal-arm64-rpi5.raw.xz`, `dd` from the new Pi booted from SD) with `/u-boot.bin` on the EFI
   partition swapped for the `hive.2` build (see "Pi 5 U-Boot fix"). So it
