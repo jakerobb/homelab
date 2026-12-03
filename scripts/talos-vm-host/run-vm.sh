@@ -7,7 +7,8 @@
 #
 # Required (plist): VM_ARCH (aarch64 or x86_64), VM_MAC, VM_CPUS, VM_MEM_MB, BRIDGE_IF.
 # Optional: VM_DIR (default /Users/jakerobb/talos-vm), QEMU, VM_CPU, VM_NIC_OPTS (extra virtio-net-pci options), NET (a
-# full -netdev argument, for testing), CDROM (the ISO to attach).
+# full -netdev argument, for testing), CDROM (the ISO to attach), BRIDGE_IF2 + VM_MAC2 (a second bridged NIC, aarch64
+# only; see below).
 set -eu
 
 : "${VM_ARCH:?VM_ARCH is not set}" "${VM_MAC:?VM_MAC is not set}" "${VM_CPUS:?VM_CPUS is not set}"
@@ -27,6 +28,18 @@ SHARE="$(cd "$(dirname "$QEMU")/../share/qemu" && pwd)"
 # fix: the single thread is the limit.
 NET="${NET:-vmnet-bridged,id=net0,ifname=${BRIDGE_IF}}"
 
+# Optional second NIC, bridged to another host interface. On the Studio that's vlan0, a macOS VLAN interface (tag 2,
+# the Security VLAN) on en0, so the guest sees the Security VLAN untagged on its own NIC. Talos puts it in a bridge
+# with no address (talos/patches/workers/worker-studio.yaml), and only pods attached through Multus get an IP there
+# (Keystone; see argocd/README.md). A fixed PCI address (slot 8, clear of the auto-assigned disk, NIC, RNG and USB
+# slots) so the guest name stays enp0s8 whatever else is added.
+NIC2=""
+if [ -n "${BRIDGE_IF2:-}" ]; then
+  : "${VM_MAC2:?VM_MAC2 is not set (needed with BRIDGE_IF2)}"
+  [ "$VM_ARCH" = aarch64 ] || { echo "BRIDGE_IF2 is only supported for aarch64" >&2; exit 64; }
+  NIC2=1
+fi
+
 if [ "$VM_ARCH" = aarch64 ]; then
   [ -f "$VM_DIR/vars.fd" ] || dd if=/dev/zero of="$VM_DIR/vars.fd" bs=1m count=64 2>/dev/null
   set -- \
@@ -41,6 +54,10 @@ if [ "$VM_ARCH" = aarch64 ]; then
     -device virtio-rng-pci \
     -display none -serial "file:$VM_DIR/console.log" \
     -monitor "unix:$VM_DIR/monitor.sock,server,nowait"
+  if [ -n "$NIC2" ]; then
+    set -- "$@" -netdev "vmnet-bridged,id=net1,ifname=${BRIDGE_IF2}" \
+      -device virtio-net-pci,netdev=net1,mac="$VM_MAC2",bus=pcie.0,addr=0x8
+  fi
 else
   # Mirrors what UTM ran for the MacBook Pro's VM (read from its process arguments), so the guest sees the same
   # hardware: the NIC at PCI slot 1 (Talos names it enp0s1, which worker-mbp.yaml's static config depends on), and the

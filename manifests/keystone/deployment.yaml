@@ -2,14 +2,19 @@
 # file. This is that file adapted: its two services become one pod, since both are
 # `network_mode: host` and Keystone reaches PostgreSQL at 127.0.0.1:5432.
 #
-# Keystone is a virtual UniFi Protect "AI Key". The UNVR adopts it like hardware, then
-# connects to it on fixed ports at one IP: 8080 (adoption/management HTTPS) and 5432
-# (PostgreSQL + pgvector over TLS, for Find Anything). Keystone in turn dials Protect on
-# 7442-7444. hostNetwork gives it the node's own address for all of those, as Compose did.
+# Keystone is a virtual UniFi Protect "AI Key". Protect finds it with Ubiquiti's UDP 10001
+# discovery, a broadcast that only works on Protect's own L2 network, then connects to it
+# on fixed ports at one IP: 8080 (adoption/management HTTPS) and 5432 (PostgreSQL +
+# pgvector over TLS, for Find Anything). Keystone in turn dials Protect on 7442-7444.
 #
-# Pinned to talos-worker-studio (for now): Protect adopts the device at that node's IP
-# (192.168.102.36), so moving the pod to another node would break adoption, and the vision
-# model runs on the Studio host itself (configmap.yaml).
+# So the pod has a second interface on the Security VLAN, the UNVR's network, at
+# 192.168.39.4 (Multus; networkattachment.yaml). Its default network stays the pod
+# network, for the Gateway, DNS, Ollama and model downloads (networkpolicy.yaml). The first
+# version used hostNetwork on the Server VLAN, and adoption failed: discovery couldn't
+# cross VLANs (see argocd/README.md's keystone section).
+#
+# Pinned to talos-worker-studio: it's the only node with the Security VLAN bridge (br-sec)
+# and Multus, and the vision model runs on the Studio host (configmap.yaml).
 #
 # PostgreSQL is a native sidecar (an init container with restartPolicy: Always) so Keystone
 # starts only once its startupProbe passes, like Compose's `depends_on: service_healthy`.
@@ -35,13 +40,13 @@ spec:
       labels:
         app.kubernetes.io/name: keystone
       annotations:
+        # The Security VLAN attachment (networkattachment.yaml), as net1.
+        k8s.v1.cni.cncf.io/networks: security-vlan
         # The postgres sidecar starts as root and drops to the postgres user itself (the
         # official image's entrypoint), like scrypted and homeassistant.
         radarhq.io/ignore-checks: runAsRoot
     spec:
       automountServiceAccountToken: false
-      hostNetwork: true
-      dnsPolicy: ClusterFirstWithHostNet
       nodeSelector:
         kubernetes.io/hostname: talos-worker-studio
       terminationGracePeriodSeconds: 60
@@ -73,9 +78,9 @@ spec:
         # pgvector/pgvector:pg16 plus Keystone's first-initdb scripts: create the
         # `unifi-protect` role and database, generate a self-signed TLS cert, and write a
         # pg_hba.conf that allows `postgres` only from localhost and `unifi-protect` only
-        # from KEYSTONE_CONTROLLER_IP over TLS. Listens on the node's 0.0.0.0:5432.
+        # from KEYSTONE_CONTROLLER_IP over TLS. Protect reaches it at 192.168.39.4:5432.
         - name: postgres
-          image: ghcr.io/seearms/keystone-postgres:0.1.1@sha256:e514beb98c112e9a3bc49ef999f4c965cc6d02fc87ba968c168edb748018ac8f
+          image: ghcr.io/seearms/keystone-postgres:sha-f886e1b@sha256:5f6b980023fb8e2591917a3af3cd71532b65a11713898a7e7f70149920da1af0
           restartPolicy: Always
           env:
             - name: POSTGRES_USER
@@ -87,10 +92,12 @@ spec:
                 secretKeyRef:
                   name: keystone-postgres
                   key: admin-password
-            # Used only by the initdb script that writes pg_hba.conf. Changing it later
-            # means editing pg_hba.conf in the data directory by hand.
+            # Used only by the initdb script that writes pg_hba.conf (a comma-separated
+            # list). Both of the UNVR's addresses: Protect may connect from either. Changing
+            # it later means editing pg_hba.conf in the data directory by hand, then
+            # `SELECT pg_reload_conf();` (done for .2 on 2026-12-03).
             - name: KEYSTONE_CONTROLLER_IP
-              value: 192.168.39.3
+              value: 192.168.39.2,192.168.39.3
             # A subdirectory: the volume's root holds ext4's lost+found, and initdb wants
             # an empty directory.
             - name: PGDATA
@@ -127,7 +134,12 @@ spec:
               name: pgdata
       containers:
         - name: keystone
-          image: ghcr.io/seearms/keystone:0.1.1@sha256:d0c71919972868d427bb300c9081a715538c57a316cc9c04269b232cdf6d8aab
+          # Both images are pinned to upstream commit f886e1b, after 0.1.2: it keeps the
+          # pre-adoption announcement to Protect quiet, and joins the discovery multicast
+          # group on the advertise_ip interface (net1), not whichever the OS picks (seeARMS/keystone#47).
+          # Renovate can't compare sha-* tags, so move both back to a version tag
+          # by hand once a release includes #47 (0.1.3 or later).
+          image: ghcr.io/seearms/keystone:sha-f886e1b@sha256:174a1cc8a1acd8786841e12ebde25d070e85888ce629564298c0b2784fa728d1
           env:
             - name: KEYSTONE_CONFIG
               value: /config/config.yaml
@@ -150,6 +162,9 @@ spec:
               containerPort: 8080
             - name: http
               containerPort: 8088
+            - name: discovery
+              containerPort: 10001
+              protocol: UDP
           securityContext:
             runAsUser: 10001
             runAsGroup: 10001

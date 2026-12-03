@@ -4,6 +4,13 @@ ipam:
 
 kubeProxyReplacement: true    # we disabled kube-proxy in the Talos config
 
+# Added 2026-12-03 for Multus (argocd/apps/multus/, Keystone's Security VLAN attachment). Cilium is "exclusive" by
+# default: at agent start it renames every other CNI config in /etc/cni/net.d to *.cilium_bak, which would silently
+# disable Multus's 00-multus.conf. With this off Cilium leaves other configs alone; on nodes without Multus nothing
+# changes, since Cilium's own conflist is the only one there. Takes effect when each agent restarts.
+cni:
+  exclusive: false
+
 # Added 2026-09-13: full eBPF host routing (bypassing iptables entirely) appears
 # to require BPF-based masquerading too — with masquerading left on iptables
 # (the default), Cilium was silently falling back to "Host: Legacy" routing,

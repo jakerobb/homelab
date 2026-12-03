@@ -1,0 +1,20 @@
+# Live delta for talos-worker-studio: the Security VLAN bridge for Keystone. The same settings are in
+# workers/worker-studio.yaml, the node's full reference config, but that file can't be applied as a live patch:
+# its lists (extraMounts, addresses, routes) would be appended a second time. Apply this instead, once the VM has
+# its second NIC (see argocd/README.md's keystone section):
+#
+#   talosctl patch machineconfig -n 192.168.102.36 -p @talos/patches/studio-security-vlan.yaml --mode=no-reboot
+#
+# Applying it twice is harmless: the sysctls are a map and the bridge is a named document.
+machine:
+  sysctls:
+    net.ipv6.conf.enp0s8.disable_ipv6: "1"
+    net.ipv6.conf.br-sec.disable_ipv6: "1"
+---
+apiVersion: v1alpha1
+kind: BridgeConfig
+name: br-sec
+links:
+  - enp0s8
+stp:
+  enabled: false

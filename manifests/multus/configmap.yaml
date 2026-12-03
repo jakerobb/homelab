@@ -1,0 +1,25 @@
+# Upstream's daemon config, except logLevel (upstream: verbose, which logs every pod's CNI ADD and DEL).
+#
+# multusConfigFile "auto": Multus writes /etc/cni/net.d/00-multus.conf, wrapping the first config it finds there
+# (Cilium's 05-cilium.conflist) as the default network. That needs Cilium's cni.exclusive off
+# (talos/cilium/values.yaml), or Cilium renames the file away on its next restart.
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: multus-daemon-config
+  namespace: kube-system
+  labels:
+    tier: node
+    app: multus
+data:
+  daemon-config.json: |
+    {
+        "chrootDir": "/hostroot",
+        "cniVersion": "0.3.1",
+        "logLevel": "error",
+        "logToStderr": true,
+        "cniConfigDir": "/host/etc/cni/net.d",
+        "multusAutoconfigDir": "/host/etc/cni/net.d",
+        "multusConfigFile": "auto",
+        "socketDir": "/host/run/multus/"
+    }
