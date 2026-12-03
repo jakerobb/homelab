@@ -1205,7 +1205,7 @@ Authelia. [`manifests/blackbox-exporter/`](../manifests/blackbox-exporter/) (the
 `monitoring` namespace) runs prometheus/blackbox_exporter and three `Probe`
 resources that Prometheus drives every 60s.
 
-- **What's probed.** `gateway-routes`: all 25 hostnames behind the Gateway answer
+- **What's probed.** `gateway-routes`: all 27 hostnames behind the Gateway answer
   (DNS resolves, the certificate chain and name verify, and the status is a 200, a
   redirect or Authelia's 401; a 404 or 5xx fails). `service-health`: Authelia's
   `/api/health`, ArgoCD's `/healthz` and Home Assistant's `/manifest.json` must
@@ -2879,6 +2879,73 @@ Nothing else depends on it.
 4. After a week of stable behavior, delete `~/docker/change-detection/` on rpi5-1 (see `todo/FUTURE.md`). Until then it's
    the rollback: revert the PR and restore the Compose services (the restore script never modifies the old directory).
    Anything changed in the new instance since the cutover is lost on rollback.
+
+## keystone (new, deployed 2026-12-03)
+
+[Keystone](https://github.com/seeARMS/keystone) 0.1.1 is a virtual UniFi Protect **AI Key**: the UNVR adopts it like
+Ubiquiti hardware, and local models provide Find Anything search (CLIP embeddings in pgvector) and AI event captions (a
+vision LLM). It's a trial. Deployed as [`apps/keystone/`](apps/keystone/application.yaml) →
+[`manifests/keystone/`](../manifests/keystone/), with the dashboard at `keystone.jakerobb.org`.
+
+- **Bare manifests.** Upstream ships only a Docker Compose file (and an Unraid template), no chart. Its two services
+  (`keystone` and `keystone-postgres`, both `network_mode: host`) become one pod, with PostgreSQL as a native sidecar
+  whose startupProbe stands in for Compose's `depends_on: service_healthy`. Images are upstream's multi-arch GHCR
+  builds, pinned by tag and digest.
+- **Host network, pinned to `talos-worker-studio`.** Protect expects every port at one address: it adopts Keystone over
+  HTTPS on 8080 and reads the Find Anything database on 5432, and Keystone dials Protect on 7442-7444. With
+  `hostNetwork` that address is the node's, `192.168.102.36`, so the pod is pinned there (a move would change the
+  device's IP under Protect). The namespace is `privileged` for that reason, like Scrypted. No NetworkPolicy, since
+  pod policy can't restrict a `hostNetwork` pod. Checked before deploying: nothing on the Studio node listens on 5432,
+  8080 or 8088.
+- **AI Key only.** Keystone's virtual AI Port (ONVIF cameras, port 443) is off; there's a real AI Port. With it off, every
+  port is above 1024, so the container keeps `allowPrivilegeEscalation: false`; see the comment in
+  `deployment.yaml` for what enabling it would need.
+- **Discovery is off; adopt by IP.** UDP 10001 discovery is a broadcast and doesn't reach the UNVR on the Security VLAN.
+- **Vision model: Ollama on the Mac Studio host**, not in the cluster. The Studio worker VM has no GPU, so in-cluster
+  inference would be CPU-only. Ollama (Homebrew) runs natively on macOS (Metal) at `192.168.102.22:11434`, under its
+  own LaunchAgent, [`scripts/studio-ollama/com.jakerobb.ollama.plist`](../scripts/studio-ollama/com.jakerobb.ollama.plist),
+  not `brew services`: brew rewrites its plist on every start, so `OLLAMA_HOST` never stuck and Ollama stayed on
+  127.0.0.1. It's a per-user agent, so it only runs once jakerobb is logged in. A vision request from the Studio node
+  worked on 2026-12-03 (9s with a cold model load). If Ollama is down, captions fail but search and adoption keep
+  working.
+- **Storage.** Two `hexos-iscsi` PVCs: `keystone-state` (10Gi: device identity, pinned Protect certs, rotated
+  credentials, `activity.sqlite3`, ~1.6 GB of models) and `keystone-pgdata` (5Gi). No backup CronJob yet: losing state
+  means re-adopting, and Protect can rebuild the embeddings with retroactive processing. Add one if it graduates
+  from a trial.
+- **Auth.** The dashboard has no login of its own, so the route uses Authelia forward-auth (`two_factor`). It's also
+  listening on the node at `192.168.102.36:8088` without auth, since the Gateway reaches it on the node's IP, like
+  Home Assistant's and Scrypted's ports.
+- **Secret.** `keystone-postgres` (ESO, from the `keystone-postgres` Secure Note's `admin-password` field) is the
+  PostgreSQL superuser password. pg_hba allows it only from localhost. Postgres reads it only at first initdb.
+
+### Setup
+
+1. Before merging: create the `keystone-postgres` Secure Note in `homelab-k8s` with a concealed `admin-password` field
+   (1Password's generator; letters and digits are safest). Without it the pod waits in `CreateContainerConfigError`.
+2. On the Mac Studio, install Ollama, pull the model, and run it from the repo's LaunchAgent (listening on the LAN):
+
+   ```bash
+   brew install ollama
+   ```
+
+   ```bash
+   cp scripts/studio-ollama/com.jakerobb.ollama.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.jakerobb.ollama.plist
+   ```
+
+   ```bash
+   ollama pull qwen3.5:9b
+   ```
+
+   Don't also run `brew services start ollama`; both would want port 11434. After `brew upgrade ollama`, restart it
+   with `launchctl kickstart -k gui/$(id -u)/com.jakerobb.ollama`. Allow incoming connections if macOS asks. Check
+   from the jump box: `curl http://192.168.102.22:11434/api/tags`.
+3. UniFi firewall: the UNVR (`192.168.39.3`) must reach `192.168.102.36` on TCP 8080 and 5432, and the node must reach
+   the UNVR on TCP 7442-7444. Scrypted already reaches Protect from the Server VLAN, so the outbound direction probably
+   works; the Security → Server direction may need a rule.
+4. Merge. The first start downloads models, so give the pod a few minutes, then check
+   `kubectl -n keystone logs deploy/keystone -c keystone`.
+5. In UniFi Protect → UniFi Devices, adopt the AI Key at `192.168.102.36` (factory credentials `ubnt` / `ubnt`; Protect
+   rotates them). Then enable AI features under Protect → Settings → Intelligence. Find Anything needs Protect 7.3+.
 
 ## Unbound (in-cluster copy, deployed 2026-09-29)
 

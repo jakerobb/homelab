@@ -1,0 +1,25 @@
+# Keystone's PostgreSQL superuser password (manifests/keystone/deployment.yaml): the
+# postgres sidecar's POSTGRES_PASSWORD on first initdb, and Keystone's PGPASSWORD when it
+# syncs Protect's rotated password into the `unifi-protect` role. pg_hba only accepts this
+# role from 127.0.0.1. Upstream's setup-compose.py generates it into .env; here it's a
+# 1Password Secure Note `keystone-postgres` in homelab-k8s with a concealed `admin-password`
+# field.
+#
+# Postgres only reads it when the data directory is first initialized. Changing it later
+# means ALTER ROLE postgres inside the database as well.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: keystone-postgres
+  namespace: keystone
+spec:
+  refreshInterval: 24h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: keystone-postgres
+  data:
+    - secretKey: admin-password
+      remoteRef:
+        key: keystone-postgres/admin-password
