@@ -19,28 +19,6 @@ hardware with a mirrored or RAID-Z layout), and re-run `rclone check` against th
 grants, which is fine with a single user — but worth building real group/role mapping (`argocd-rbac-cm`) before that
 stops being true. No target date — this depends on a new user showing up, not on elapsed time.
 
-## ArgoCD automated sync for its own chart
-
-**Waiting on:** a few ArgoCD upgrades going cleanly through the manual sync (adopted 2026-10-18; see "Upgrading ArgoCD
-itself" in [`../argocd/README.md`](../argocd/README.md#upgrading-argocd-itself)). Then consider `syncPolicy.automated` on
-[`../argocd/apps/argocd/application.yaml`](../argocd/apps/argocd/application.yaml) so a merged Renovate bump is the whole
-deploy. The case for it is a smaller blast radius than Cilium's (a broken Argo stops deploys, it doesn't take the network
-down); the case against is that auto-sync keeps re-applying a bad version to a controller that can't revert it. Cilium stays
-manual either way. Also rehearse the `helm install` recovery path first (noted in the README as untested since adoption).
-
-## Linode workload migration
-**Waiting on:** the Mac Studio being online and all home workloads being moved. 
-
-I have a Kubernetes cluster running in Linode (LKE). It runs my personal website and some apps I built. It's massive
-overkill and costs way too much money. When all of the home workloads have been moved and the Mac Studio is online, 
-there will be enough resources in-house to move almost all of that off the cloud. My intention is to serve the static 
-content from their smallest static instance (used to be called a Nanode, $5/month) and serve APIs from the house. This 
-is not normally something I'd recommend, but I have like four users and no uptime guarantees, so I feel good about it.
-That $85/month saved will go a long way toward paying for the Mac Studio!
-
-Also, this setup is constantly emailing me about high CPU usage and container restarts. I have not had time to 
-investigate, but my plan is to eliminate most of it anyway. Every time I check the website itself, it seems fine. 
-
 ## InfluxDB 2.x pin → 3.x
 
 **Waiting on:** NetworkOptimizer no longer depending on Flux
@@ -50,14 +28,6 @@ is held below 3.0 by an `allowedVersions: "<3"` rule in [`../renovate.json`](../
 app makes is Flux (all in `MonitoringInfluxClient.cs`), and InfluxDB 3 dropped Flux for SQL and InfluxQL. When upstream
 moves to SQL or InfluxQL, remove that rule and plan the 2.x → 3.x data migration; 3.x doesn't read 2.x's storage
 directly.
-
-## Memory requests for SigNoz's ClickHouse operator
-
-**Waiting on:** the upstream `signoz` Helm chart exposing resources for its bundled clickhouse-operator. As of chart
-0.143.0 there's no values key for the `operator` and `metrics-exporter` containers of `signoz-clickhouse-operator`, so
-they're the only long-running containers in the cluster without memory requests (~100Mi together). Not worth a
-post-render patch for that little. When Renovate bumps the chart, check `helm show values signoz/signoz` under
-`clickhouse.clickhouseOperator` for a `resources` key, and set requests from real usage if it's there.
 
 ## democratic-csi on TrueNAS's JSON-RPC API (hold HexOS/TrueNAS below 26.x)
 
@@ -143,7 +113,8 @@ When either repo answers:
 - **Meanwhile:** `manifests/eso-restarter/` restarts ESO automatically on the wedge signature, and the daily check in
   [`WATCHING.md`](WATCHING.md) tells us when it fires. After the first real wedge, review how the detection and notices behaved and
   note the outcome in [`DONE.md`](DONE.md).
-- **Nothing by 2026-12-01:** revisit forking go-sdk and the 1Password SDK. Weigh it against the restart job covering it.
+- **Fork decision:** due since 2026-12-01; now in [`READY.md`](READY.md) ("Decide whether to fork go-sdk and the
+  1Password SDK").
 
 ## Remove restock-radar's `npm <12` Renovate constraint
 
