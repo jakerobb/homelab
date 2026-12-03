@@ -69,7 +69,8 @@ machine:
 ---
 # The Security VLAN (tag 2), for Keystone. The VM's second NIC (enp0s8: PCI slot 8, set in
 # scripts/talos-vm-host/run-vm.sh) is bridged on the Mac to vlan0, a macOS VLAN interface, so it carries that VLAN
-# untagged. It goes into this bridge with no address and no DHCP: the node itself stays off the Security VLAN, and only
+# untagged. It goes into this bridge with no address and no DHCP (being a bridge port is also what stops Talos's
+# implicit DHCP on it, which runs on any physical link the config doesn't mention, despite enp0s2 being listed above): the node itself stays off the Security VLAN, and only
 # pods attached through Multus's `bridge` CNI plugin get an address on it (manifests/keystone/networkattachment.yaml).
 # Talos's own `bridge` and `host-local` plugins are enough, so no extra CNI plugins are installed. Cilium doesn't adopt
 # the bridge as a device because it has no address (check `cilium-dbg status` after changes; see argocd/README.md's

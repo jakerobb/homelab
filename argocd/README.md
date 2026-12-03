@@ -2996,7 +2996,17 @@ Run `kubectl` and `talosctl` on the jump box. Steps 1-4 happen before merging.
    sudo networksetup -setv6off "Security Configuration"
    ```
 
-2. **The VM's second NIC.** Drain the node, then on the Mac, from a checkout of this branch, reinstall the VM's
+2. **The bridge first**, before the NIC exists (Talos accepts a bridge naming a link it doesn't have yet):
+
+   ```bash
+   talosctl patch machineconfig -n 192.168.102.36 -p @talos/patches/studio-security-vlan.yaml --mode=no-reboot
+   ```
+
+   Order matters. Talos runs DHCP on any physical link its config doesn't mention, even with another interface listed.
+   On 2026-12-03 the NIC came up first, got a Security VLAN lease (`192.168.39.7`) and a default route via
+   `192.168.39.1`, which kept Talos from installing the normal one via `enp0s2`. Time sync then failed, the kubelet
+   sat at "Waiting for time sync", and the node stayed `NotReady` until this patch made `enp0s8` a bridge port.
+3. **The VM's second NIC.** Drain the node, then on the Mac, from a checkout of this branch, reinstall the VM's
    LaunchDaemon (it restarts the VM):
 
    ```bash
@@ -3007,20 +3017,20 @@ Run `kubectl` and `talosctl` on the jump box. Steps 1-4 happen before merging.
    ./scripts/studio-worker/install.sh
    ```
 
-   When the node is `Ready`, confirm the NIC is there: `talosctl -n 192.168.102.36 get links | grep enp0s8`. If QEMU
-   won't start with `ifname=vlan0` (see `/var/log/talos-worker-studio.log`), vmnet can't bridge a VLAN interface:
-   reinstall from `main` to roll back.
-3. **The bridge**, live, then check that the node has no address on it (the output should be empty):
+   When the node is `Ready`, confirm the NIC is in the bridge and the node has no address on it (the second command's
+   output should be empty), then `kubectl uncordon talos-worker-studio`:
 
    ```bash
-   talosctl patch machineconfig -n 192.168.102.36 -p @talos/patches/studio-security-vlan.yaml --mode=no-reboot
+   talosctl -n 192.168.102.36 get links | grep -E 'enp0s8|br-sec'
    ```
 
    ```bash
    talosctl -n 192.168.102.36 get addresses | grep -E 'br-sec|enp0s8'
    ```
 
-   Then `kubectl uncordon talos-worker-studio`.
+   QEMU bridged `vlan0` fine on 2026-12-03. If it ever won't start, `/var/log/talos-worker-studio.log` says why;
+   reinstall from `main` to roll back. Until this branch merges, host-deploy alerts that the installed launcher and plist
+   don't match `main`; that's expected, and clears on merge.
 4. **The CRD:** `kubectl create -f manifests/multus-crds/`.
 5. **Merge.** `multus` and `keystone` auto-sync. Cilium is manual: Sync it in ArgoCD, then restart the Studio's agent so
    it reads `cni.exclusive: false`, then Multus (to rewrite its config in case Cilium renamed it), then Keystone:

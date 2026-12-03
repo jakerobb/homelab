@@ -1,7 +1,8 @@
 # Live delta for talos-worker-studio: the Security VLAN bridge for Keystone. The same settings are in
 # workers/worker-studio.yaml, the node's full reference config, but that file can't be applied as a live patch:
-# its lists (extraMounts, addresses, routes) would be appended a second time. Apply this instead, once the VM has
-# its second NIC (see argocd/README.md's keystone section):
+# its lists (extraMounts, addresses, routes) would be appended a second time. Apply this instead, BEFORE the VM gets
+# its second NIC (see argocd/README.md's keystone section): Talos runs DHCP on any physical link its config doesn't
+# mention, so a bare enp0s8 takes a Security VLAN lease and default route, and the node loses time sync.
 #
 #   talosctl patch machineconfig -n 192.168.102.36 -p @talos/patches/studio-security-vlan.yaml --mode=no-reboot
 #
