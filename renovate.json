@@ -68,6 +68,12 @@
       "schedule": ["before 5am on monday"]
     },
     {
+      "description": "Keystone (manifests/keystone/deployment.yaml) publishes its app image and its PostgreSQL image from the same release tag, and the postgres image carries the init scripts the app expects. Bump both in one PR so they never drift apart.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/seearms/keystone", "ghcr.io/seearms/keystone-postgres"],
+      "groupName": "keystone"
+    },
+    {
       "description": "nginx's even minor versions are the stable line and odd ones are mainline. The docs site's nginx tracks stable only.",
       "matchDatasources": ["docker"],
       "matchPackageNames": [

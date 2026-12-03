@@ -115,6 +115,9 @@ pages:
                   - title: KVM
                     url: https://kvm.jakerobb.org
                     icon: di:glinet
+                  - title: Keystone
+                    url: https://keystone.jakerobb.org
+                    icon: di:ubiquiti-unifi
                   - title: Restock Radar
                     url: https://restock-radar.jakerobb.org
                     icon: mdi:radar

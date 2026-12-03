@@ -1,0 +1,33 @@
+# Both hexos-iscsi, like the other stateful apps. The StorageClass reclaim policy is Retain,
+# so a prune or a deleted PVC leaves the volume on the NAS. After a HexOS outage, iSCSI
+# volumes can go silently read-only; delete the pod to recover (see argocd/README.md).
+#
+# /state: the persisted device identity (MAC, pinned Protect TLS certs, rotated adoption
+# credentials), activity.sqlite3 (30 days of history) and downloaded models (~1.6 GB on first
+# start; more if faces/LPR/STT are turned on later). Losing it means re-adopting in Protect.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: keystone-state
+  namespace: keystone
+spec:
+  storageClassName: hexos-iscsi
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 10Gi
+---
+# PostgreSQL + pgvector: the `unifi-protect` database Protect 7.3+ uses for Find Anything
+# (event embeddings). Protect can rebuild it from history with retroactive processing, so
+# it's less precious than keystone-state.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: keystone-pgdata
+  namespace: keystone
+spec:
+  storageClassName: hexos-iscsi
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi

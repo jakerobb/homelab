@@ -1,0 +1,57 @@
+# Keystone's config.yaml. Only the settings that differ from upstream's defaults
+# (config.example.yaml in seeARMS/keystone documents every key); anything left out keeps the
+# built-in default. No secrets here: the PostgreSQL admin password arrives as PGPASSWORD
+# (deployment.yaml), and Protect rotates the adoption password itself.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keystone-config
+  namespace: keystone
+data:
+  config.yaml: |
+    state_dir: /state
+    log_level: INFO
+
+    controller:
+      # The UNVR (unvr.lan), on the Security VLAN.
+      host: 192.168.39.3
+      control_profile: device-service   # Protect 7.3+
+      auto_pin_tls: true
+
+    device:
+      hostname: keystone
+      mgmt_port: 8080
+      # UDP 10001 discovery is a broadcast and doesn't cross from the Server VLAN to the
+      # UNVR's, so it's off; adopt Keystone by IP (192.168.102.36) in Protect instead.
+      discovery_enabled: false
+      # The adoption password is the factory ubnt/ubnt until Protect adopts Keystone and
+      # rotates it; after that factory credentials are rejected.
+
+    # Virtual AI Port (ONVIF cameras, host port 443) stays off: there's a real AI Port.
+    aiport:
+      enabled: false
+
+    vision:
+      # Ollama running natively on the Mac Studio host (Metal GPU), not in the cluster:
+      # the talos-worker-studio VM has no GPU. See argocd/README.md's keystone section.
+      provider: ollama
+      base_url: http://192.168.102.22:11434
+      model: qwen3.5:9b
+      keep_alive: 30m
+
+    embeddings:
+      enabled: true
+      backend: clip
+      # fp32: the Studio worker has plenty of RAM, and int8 loses ranking fidelity on x86
+      # (not a concern on arm64, but fp32 is the upstream default).
+      quantization: fp32
+      lazy_text_model: true
+      threads: 4
+
+    web:
+      enabled: true
+      # 0.0.0.0 so the Gateway can reach it on the node's IP. That also exposes the
+      # (unauthenticated) dashboard at 192.168.102.36:8088 on the Server VLAN; the
+      # keystone.jakerobb.org route is behind Authelia.
+      bind_host: 0.0.0.0
+      port: 8088

@@ -1,0 +1,17 @@
+# Web dashboard, behind the Gateway (see httproute.yaml). The pod runs on the host network,
+# so the backend is the node's IP:8088 and this Service follows the pod.
+#
+# Protect doesn't use this Service: it reaches Keystone directly on the node's IP (8080
+# adoption/management, 5432 PostgreSQL); Keystone dials Protect on 7442-7444.
+apiVersion: v1
+kind: Service
+metadata:
+  name: keystone
+  namespace: keystone
+spec:
+  selector:
+    app.kubernetes.io/name: keystone
+  ports:
+    - name: http
+      port: 8088
+      targetPort: http

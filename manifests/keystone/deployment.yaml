@@ -1,0 +1,213 @@
+# Bare Deployment, no Helm chart: upstream (seeARMS/keystone) ships only a Docker Compose
+# file. This is that file adapted: its two services become one pod, since both are
+# `network_mode: host` and Keystone reaches PostgreSQL at 127.0.0.1:5432.
+#
+# Keystone is a virtual UniFi Protect "AI Key". The UNVR adopts it like hardware, then
+# connects to it on fixed ports at one IP: 8080 (adoption/management HTTPS) and 5432
+# (PostgreSQL + pgvector over TLS, for Find Anything). Keystone in turn dials Protect on
+# 7442-7444. hostNetwork gives it the node's own address for all of those, as Compose did.
+#
+# Pinned to talos-worker-studio (for now): Protect adopts the device at that node's IP
+# (192.168.102.36), so moving the pod to another node would break adoption, and the vision
+# model runs on the Studio host itself (configmap.yaml).
+#
+# PostgreSQL is a native sidecar (an init container with restartPolicy: Always) so Keystone
+# starts only once its startupProbe passes, like Compose's `depends_on: service_healthy`.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keystone
+  namespace: keystone
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  # Keystone's startupProbe budget (10 minutes, for the ~1.6 GB first-start model download)
+  # plus 2 minutes for initdb and the image pulls.
+  progressDeadlineSeconds: 720
+  strategy:
+    # Not RollingUpdate: ReadWriteOnce volumes, host ports, and Protect expects one device.
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: keystone
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: keystone
+      annotations:
+        # The postgres sidecar starts as root and drops to the postgres user itself (the
+        # official image's entrypoint), like scrypted and homeassistant.
+        radarhq.io/ignore-checks: runAsRoot
+    spec:
+      automountServiceAccountToken: false
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      nodeSelector:
+        kubernetes.io/hostname: talos-worker-studio
+      terminationGracePeriodSeconds: 60
+      initContainers:
+        # The image runs as uid 10001 and expects to own /state (upstream's setup script
+        # chowns it with sudo). Not fsGroup: that would also chmod the pgdata volume, and
+        # PostgreSQL refuses a data directory with group permissions.
+        - name: state-perms
+          image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+          command: ["chown", "10001:10001", "/state"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+              add: [CHOWN]
+            readOnlyRootFilesystem: true
+            runAsUser: 0
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - mountPath: /state
+              name: state
+        # pgvector/pgvector:pg16 plus Keystone's first-initdb scripts: create the
+        # `unifi-protect` role and database, generate a self-signed TLS cert, and write a
+        # pg_hba.conf that allows `postgres` only from localhost and `unifi-protect` only
+        # from KEYSTONE_CONTROLLER_IP over TLS. Listens on the node's 0.0.0.0:5432.
+        - name: postgres
+          image: ghcr.io/seearms/keystone-postgres:0.1.1@sha256:e514beb98c112e9a3bc49ef999f4c965cc6d02fc87ba968c168edb748018ac8f
+          restartPolicy: Always
+          env:
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_DB
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keystone-postgres
+                  key: admin-password
+            # Used only by the initdb script that writes pg_hba.conf. Changing it later
+            # means editing pg_hba.conf in the data directory by hand.
+            - name: KEYSTONE_CONTROLLER_IP
+              value: 192.168.39.3
+            # A subdirectory: the volume's root holds ext4's lost+found, and initdb wants
+            # an empty directory.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          securityContext:
+            allowPrivilegeEscalation: false
+            seccompProfile:
+              type: RuntimeDefault
+          # Compose's healthcheck. It fails while initdb runs (that server listens on the
+          # Unix socket only), so it also covers first-start initialization.
+          startupProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "unifi-protect"]
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "unifi-protect"]
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "unifi-protect"]
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - mountPath: /var/lib/postgresql/data
+              name: pgdata
+      containers:
+        - name: keystone
+          image: ghcr.io/seearms/keystone:0.1.1@sha256:d0c71919972868d427bb300c9081a715538c57a316cc9c04269b232cdf6d8aab
+          env:
+            - name: KEYSTONE_CONFIG
+              value: /config/config.yaml
+            - name: KEYSTONE_STATE_DIR
+              value: /state
+            # Copy Protect's rotated `unifi-protect` password into PostgreSQL on adoption, so
+            # Protect can log in to the Find Anything database.
+            - name: KEYSTONE_DEVICE_SYNC_POSTGRES_PASSWORD
+              value: "true"
+            - name: KEYSTONE_DEVICE_POSTGRES_ADMIN_URL
+              value: postgresql://postgres@127.0.0.1:5432/postgres
+            # psql reads PGPASSWORD, so the password never has to be URL-encoded.
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keystone-postgres
+                  key: admin-password
+          ports:
+            - name: mgmt
+              containerPort: 8080
+            - name: http
+              containerPort: 8088
+          securityContext:
+            runAsUser: 10001
+            runAsGroup: 10001
+            runAsNonRoot: true
+            # The image's python3 carries the cap_net_bind_service file capability (for the
+            # AI Port's port 443), and exec fails outright unless that capability is in the
+            # bounding set, so it stays added as in Compose. With no_new_privs the file
+            # capability isn't actually granted, which is fine while the AI Port is off and
+            # every port is above 1024. Enabling the AI Port would need
+            # allowPrivilegeEscalation: true here.
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+              add: [NET_BIND_SERVICE]
+            seccompProfile:
+              type: RuntimeDefault
+          # /healthz on the dashboard port: {"ok": true} once the process is serving, with
+          # no dependency on Protect or Ollama. The first start downloads ~1.6 GB of models,
+          # hence the 10-minute startup budget (60 x 10s).
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            # Upstream: ~1.6 GB idle with CLIP ViT-L/14 fp32, ~2.3 GB after the first Find
+            # Anything text query. Measure and revisit after it has run for a while.
+            requests:
+              cpu: 250m
+              memory: 2Gi
+            limits:
+              memory: 4Gi
+          volumeMounts:
+            - mountPath: /state
+              name: state
+            - mountPath: /config
+              name: config
+              readOnly: true
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: keystone-state
+        - name: pgdata
+          persistentVolumeClaim:
+            claimName: keystone-pgdata
+        - name: config
+          configMap:
+            name: keystone-config

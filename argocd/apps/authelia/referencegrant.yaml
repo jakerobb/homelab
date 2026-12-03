@@ -14,7 +14,8 @@
 # manifests/network-optimizer/influxdb-httproute.yaml the ninth,
 # manifests/modbus-controller/httproute.yaml the tenth,
 # manifests/zwave-js-ui/httproute.yaml the eleventh,
-# manifests/zigbee2mqtt/httproute.yaml the twelfth. Add
+# manifests/zigbee2mqtt/httproute.yaml the twelfth,
+# manifests/keystone/httproute.yaml a later one. Add
 # another entry
 # here (not a second ReferenceGrant) as more apps adopt the ExternalAuth
 # pattern from todo/DONE.md's "Gateway API forward-auth" list.
@@ -67,6 +68,9 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: change-detection
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: keystone
   to:
     - group: ""
       kind: Service

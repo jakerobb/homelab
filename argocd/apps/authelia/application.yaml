@@ -146,6 +146,8 @@ spec:
                 policy: 'two_factor'
               - domain: 'search.jakerobb.org'
                 policy: 'two_factor'
+              - domain: 'keystone.jakerobb.org'
+                policy: 'two_factor'
               - domain: 'headlamp.jakerobb.org'
                 policy: 'two_factor'
               - domain: 'radar.jakerobb.org'
