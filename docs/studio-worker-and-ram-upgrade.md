@@ -330,7 +330,8 @@ If it wedges anyway, see [Restarting a wedged VM](#restarting-a-wedged-vm).
 The MS-A2 has two SODIMM slots, so this is a swap, not an addition. Keep the old sticks as a fallback.
 
 HexOS goes down, and with it every PVC and `/mnt/data/shared`. Control planes, DNS and non-PVC pods stay up. Plan for
-roughly one to two hours, plus the memory test and about 10 to 15 minutes for the TrueNAS update in 3.4.
+roughly one to two hours, plus the memory test, about 10 to 15 minutes for the TrueNAS update in 3.4, and the Proxmox
+upgrade and its reboot in 3.6.
 
 **Two things stay running through the outage: restock-radar and ntfy**, so stock alerts keep arriving on phones. They
 run as temporary stand-ins on throwaway `emptyDir` storage, pinned to the Studio; see [The restock-radar and ntfy
@@ -546,6 +547,13 @@ ssh proxmox "qm shutdown 102 --timeout 300"
 ssh proxmox "qm shutdown 101 --timeout 180"
 ```
 
+Both VMs have `onboot: 1`. Turn that off before the host goes down, so that neither starts by itself during the boots in
+3.6: the Proxmox upgrade there needs them stopped, and so does HexOS's memory change in 3.7. 3.8 turns it back on.
+
+```bash
+ssh proxmox "qm set 101 --onboot 0 && qm set 102 --onboot 0"
+```
+
 ```bash
 ssh proxmox "shutdown -h now"
 ```
@@ -557,14 +565,37 @@ ssh proxmox "shutdown -h now"
   [`HARDWARE.md`](../todo/HARDWARE.md) (AMD CBS, NBIO Common Options, GFX Configuration, UMA Frame Buffer Size, 512M or
   the smallest option; do **not** disable the iGPU, the HDMI console is the break-glass).
 - If the sticks weren't tested elsewhere, boot memtest86+ now and let at least two passes finish.
-- Boot Proxmox. If you want the kernel update now, take it in this boot and follow the post-reboot checks in
-  [`proxmox-os-updates.md`](proxmox-os-updates.md).
+- Boot Proxmox.
 
 Check the host sees the memory (expect roughly 62 to 63 GiB):
 
 ```bash
 ssh proxmox "free -m"
 ```
+
+#### Upgrade Proxmox
+
+Do this once the new memory checks out, so a problem with it isn't mistaken for a problem with the upgrade, and while
+both VMs are still stopped (`ssh proxmox "qm list"`). On 2026-12-03 the pending upgrade was PVE 9.2 to 9.3, with a new
+kernel (7.0.14-19 to 7.0.14-31) and QEMU (11.0.3 to 11.1.3). Read the Proxmox VE release notes for any pre-upgrade
+actions, then run these on the Proxmox host (see [`proxmox-os-updates.md`](proxmox-os-updates.md#manual-upgrades)). Read
+the list of changes before confirming, and stop if it wants to remove `proxmox-ve`:
+
+```bash
+apt update && apt full-upgrade
+```
+
+```bash
+reboot
+```
+
+When it's back, confirm that it really rebooted, and check the version, kernel and memory:
+
+```bash
+ssh proxmox "uptime; pveversion; uname -r; free -m; qm list"
+```
+
+Both VMs should still be stopped.
 
 ### 3.7 Give HexOS the memory and start it
 
@@ -586,6 +617,12 @@ Then merge the staged `hexos.tf` PR (3.10).
   /sys/module/scst/parameters/scst_max_dev_cmd_mem'` (expect about 6144 and 2458 MB).
 - The iSCSI and NFS services are running (HexOS UI, or `showmount -e truenas.lan` from rpi5-1).
 - No error spam in `ssh truenas-ops 'sudo /usr/bin/cat /var/log/scst.log' | tail`.
+
+Turn start-on-boot back on for both VMs:
+
+```bash
+ssh proxmox "qm set 101 --onboot 1 && qm set 102 --onboot 1"
+```
 
 Start `talos-worker-1` and uncordon it:
 
@@ -661,6 +698,9 @@ for n in 31 34 35 36; do echo "$n:"; talosctl -n 192.168.102.$n dmesg | grep -E 
 ### Rollback
 
 - A TrueNAS update that won't boot or misbehaves: boot the previous boot environment from the GRUB menu (3.4).
+- The new kernel misbehaves: pick the previous one (7.0.14-19-pve on 2026-12-03) from the boot menu, and pin it with
+  `proxmox-boot-tool kernel pin <version>` if it needs to stay.
+- Abandoning the window partway: run the `--onboot 1` command from 3.8.
 - A bad stick: put the old pair back and boot; nothing else changed except the BIOS UMA setting, which is harmless.
 - HexOS won't start at 24 GiB: `qm set 102 --memory 10240` and start; the workers can stay as they are.
 - A volume turned read-only after the restore: delete the affected pod, one at a time
