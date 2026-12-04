@@ -385,10 +385,12 @@ Renovate PRs like everything else) — see the
     token's repository permissions (Contents, Issues, Pull requests and Workflows read/write; Dependabot alerts
     read) and an expiry. Separate from the CronJob's token (`renovate-cronjob`), which covers the app repos too, so
     that a leak from either place can be revoked without breaking the other) and `RENOVATE_GIT_PRIVATE_KEY` (the same key as the `renovate-signing-key` item, in its one-line
-    `\n`-escaped form; the ruleset requires signed commits). Keep the job at `LOG_LEVEL: info`: the logs are public.
+    `\n`-escaped form; the ruleset requires signed commits), plus `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker
+    Hub access token with read-only access to public repositories, so image lookups aren't anonymous and rate limited).
+    The run fails if Renovate abandons the repository over a registry or host error. Keep the job at `LOG_LEVEL: info`: the logs are public.
   - In **restock-radar**, add the Actions secret `HOMELAB_DISPATCH_TOKEN`: a fine-grained PAT for `jakerobb/homelab` only,
     with **Actions: Read and write** and nothing else.
-  - Rotate all three with the other GitHub tokens (see `todo/READY.md`, "Secrets rotation").
+  - Rotate the three GitHub secrets with the other GitHub tokens (see `todo/READY.md`, "Secrets rotation").
   The other three Go apps don't have this yet.
 - **GitHub token (one-time, manual):** Renovate needs a token that can push
   branches and open PRs against this repo. Create a **fine-grained personal

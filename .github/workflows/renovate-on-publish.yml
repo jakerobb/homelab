@@ -22,6 +22,11 @@
 #                            Dependabot alerts read. Not the CronJob's token.
 #   RENOVATE_GIT_PRIVATE_KEY the CronJob's commit-signing key (the ruleset
 #                            requires signed commits), in its one-line form
+#   DOCKERHUB_USERNAME       Docker Hub account name
+#   DOCKERHUB_TOKEN          read-only (public repositories) Docker Hub access
+#                            token. Not the Go apps' publish token. Without
+#                            these two, lookups are anonymous, and the runners'
+#                            shared IP soon hits Docker Hub's rate limit.
 # A PAT rather than GITHUB_TOKEN so the PR's lint check runs. Keep LOG_LEVEL at
 # info: the logs of this public repo are public.
 #
@@ -57,7 +62,28 @@ jobs:
           RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
           RENOVATE_GIT_PRIVATE_KEY: ${{ secrets.RENOVATE_GIT_PRIVATE_KEY }}
           LOG_LEVEL: info
-        run: renovate
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        # bash, for pipefail: a Renovate failure must not be hidden by tee.
+        shell: bash
+        # Renovate ignores `docker login`, so the credentials go in a host rule.
+        # It also exits 0 when a registry error makes it abandon the repo, which
+        # would leave no PR and a green run, so that case is failed here.
+        run: |
+          if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+            RENOVATE_HOST_RULES=$(jq -nc '[{hostType: "docker", matchHost: "docker.io",
+              username: env.DOCKERHUB_USERNAME, password: env.DOCKERHUB_TOKEN}]')
+            export RENOVATE_HOST_RULES
+          else
+            echo "::warning::Docker Hub secrets are not set; looking up images anonymously."
+          fi
+
+          log=$(mktemp)
+          renovate 2>&1 | tee "$log"
+          if grep -qE 'External host error causing abort|"result": "external-host-error"' "$log"; then
+            echo "::error::Renovate abandoned the repository after a registry or host error (see the log above). No PR was created or updated."
+            exit 1
+          fi
 
       # curl and the GraphQL API rather than `gh`: the runner image doesn't
       # ship the GitHub CLI, and native auto-merge has no REST endpoint.
