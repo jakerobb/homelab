@@ -39,7 +39,7 @@ esac
 
 die() { echo "ABORT: $*" >&2; exit 1; }
 
-old_running() { [ -z "${SKIP_DOCKER_CHECK:-}" ] && docker ps --format '{{.Names}}' | grep -qx homeassistant; }
+old_running() { [ -z "${SKIP_DOCKER_CHECK:-}" ] && docker ps --format '{{.Names}}' | grep -x homeassistant >/dev/null; }
 pod_waiting() {
   [ -n "$($KUBECTL -n "$NS" get pod -l app.kubernetes.io/name=homeassistant \
     -o jsonpath='{.items[0].status.initContainerStatuses[0].state.running.startedAt}' 2>/dev/null || true)" ]

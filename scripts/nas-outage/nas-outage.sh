@@ -344,7 +344,7 @@ cmd_reseed() {
   local f="${1:-$STATE/seed.tar}" p
   [[ -f "$f" ]] || die "no such file: $f"
   p=$(pod_of "$RR_NS" "$(standby_sel $RR_DEP)"); [[ -n "$p" ]] || die "no stand-in pod"
-  kubectl -n "$RR_NS" get pod "$p" -o jsonpath='{.status.initContainerStatuses[?(@.name=="seed")].state.running.startedAt}' | grep -q . \
+  kubectl -n "$RR_NS" get pod "$p" -o jsonpath='{.status.initContainerStatuses[?(@.name=="seed")].state.running.startedAt}' | grep . >/dev/null \
     || die "the stand-in's seed container isn't waiting (the pod already has a database). Delete the Deployment's pod first if you really mean to replace it"
   kubectl -n "$RR_NS" exec -i "$p" -c seed -- tar xf - -C /data < "$f"
   kubectl -n "$RR_NS" exec "$p" -c seed -- touch /ctl/seeded
