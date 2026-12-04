@@ -2,11 +2,12 @@
 
 ## Current state
 
-_(as of 2026-12-03)_
+_(as of 2026-12-04)_
 
 - **Talos v1.14.7** on the three Image Factory workers (`talos-worker-1`, `talos-worker-mbp`, `talos-worker-studio`); **v1.14.5** on the four
-  Pi 5 nodes (3 control planes and `talos-worker-3`). **Don't upgrade a Pi node with the fork's `v1.14.7-1`:** it broke
-  `talos-worker-3`'s boot (see "Pi 5: fork v1.14.7-1 breaks boot"). **Kubernetes v1.37.3**.
+  Pi 5 nodes (3 control planes and `talos-worker-3`). **Don't upgrade a Pi node with the fork's `v1.14.7-1` or
+  `v1.14.7-2`:** both broke `talos-worker-3`'s boot (see "Pi 5: fork v1.14.7-1 breaks boot"). **`talos-worker-3` is down**
+  (no network since the 2026-12-04 `v1.14.7-2` attempt) until it's recovered by hand. **Kubernetes v1.37.3**.
   Upgrade procedure: [`../skills/rolling-node-change/instructions.md`](../skills/rolling-node-change/instructions.md).
 - 3-node control plane on Raspberry Pi 5 (4GB), already installed and working.
   Control planes use a **custom installer image**, `ghcr.io/yama6a/talos-raspberry-pi5:v1.14.5-1`,
@@ -494,6 +495,14 @@ install writes it to the ESP.
 4. Remove the SD card and boot.
 
 `talos-worker-3`'s other GRUB slot still holds v1.14.7. Don't select it.
+
+**`v1.14.7-2` fails the same way.** On 2026-12-04, `talos-worker-3` was upgraded from v1.14.5 to a combined image built
+on `v1.14.7-2` (pinned by digest, `sha256:9b52b7e2…`, with the `hive.2` `u-boot.bin`; the ESP check was skipped because
+it always fails this node's layout). The install succeeded and the node rebooted at 18:57 UTC, then never came back: no
+ping, no Talos API, ARP unanswered for 15+ minutes, the same as with `-1`. `-2` was built against a different
+`raspberrypi/linux` commit (`0509e035d8a0`, vs `3eddc9976f7a` in `-1`), so that change didn't fix it. No console output
+was captured this time. The control planes weren't touched. Recover it with the same steps as above; the install wrote
+`-2` into the GRUB slot that isn't v1.14.5, and replaced the ESP's device trees again.
 
 ## ESP size
 
@@ -1228,7 +1237,7 @@ decoupled name (the Mac Studio's worker is `talos-worker-studio`, named for its 
 - **Address:** `192.168.102.35`, MAC `88:a2:9e:2b:0c:2d` (UniFi DHCP reservation). `.33` is TrueNAS, so the next
   free `.3x` slot was used rather than the `.21`-`.29` "physical host" range, matching `talos-worker-mbp` (`.34`).
 - **ESP is only 99 MiB** and it boots through GRUB, because of how it was written. See "ESP size". It's on v1.14.5;
-  its v1.14.7 upgrade failed (see "Pi 5: fork v1.14.7-1 breaks boot").
+  its v1.14.7 upgrades (fork `-1` and `-2`) failed (see "Pi 5: fork v1.14.7-1 breaks boot").
 - **Image:** the control planes' Pi 5 image, `ghcr.io/yama6a/talos-raspberry-pi5` `v1.14.2-1`, written as a raw disk
   image (`metal-arm64-rpi5.raw.xz`, `dd` from the new Pi booted from SD) with `/u-boot.bin` on the EFI
   partition swapped for the `hive.2` build (see "Pi 5 U-Boot fix"). So it
