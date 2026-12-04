@@ -309,3 +309,22 @@ run with none (about 30Mi used together). Set requests under `altinity-clickhous
 [external-secrets#6941](https://github.com/external-secrets/external-secrets/issues/6941) are all open. Weigh forking
 against `manifests/eso-restarter/` covering it: no wedge since the current ESO pod started on 2026-11-25. Background is in
 [`FUTURE.md`](FUTURE.md) ("Follow up on the 1Password SDK stack-leak reports").
+
+## Pi 5 Talos upgrades past v1.14.5: try fork v1.14.7-2
+
+Moved from [`FUTURE.md`](FUTURE.md) on 2026-12-04: the fork published `v1.14.7-2` that morning, the newer release that
+item was waiting on. The three control planes and `talos-worker-3` are still on v1.14.5; the other workers are on v1.14.7.
+Background and recovery steps for the `v1.14.7-1` boot failure:
+[`../talos/README.md`](../talos/README.md#pi-5-fork-v1147-1-breaks-boot).
+
+It isn't announced as a fix. Its release notes list only a CI change and an Alpine bump, and
+[yama6a/talos-raspberry-pi5#74](https://github.com/yama6a/talos-raspberry-pi5/issues/74) is still open with no
+maintainer reply (one other user confirmed a clean NVMe install of `v1.14.7-1` fails the same way). It was built against
+a different `raspberrypi/linux` commit (`0509e035d8a0`, firmware master@`a14a990d88`, vs `3eddc9976f7a` in `-1`), and the
+bug is in the firmware/device trees, so it's worth one try:
+
+- Upgrade `talos-worker-3` first, with a Pi OS SD card and console access at hand, following the README's "Full
+  sequence per node" (ESP check, combined u-boot image built `FROM ghcr.io/yama6a/talos-raspberry-pi5:v1.14.7-2`).
+- If it boots and RP1, NVMe and the NIC come up, take an etcd snapshot, then do the control planes one at a time.
+- If it fails the same way, recover per the README, add the result to #74, and move this back to `FUTURE.md`.
+

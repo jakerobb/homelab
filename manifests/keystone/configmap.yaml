@@ -43,7 +43,7 @@ data:
       # the talos-worker-studio VM has no GPU. See argocd/README.md's keystone section.
       provider: ollama
       base_url: http://192.168.102.22:11434
-      model: qwen3.5:9b
+      model: qwen3.5:27b
       keep_alive: 30m
 
     embeddings:

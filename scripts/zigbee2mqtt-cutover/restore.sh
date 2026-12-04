@@ -29,7 +29,7 @@ CHECK_ONLY=false
 die() { echo "ABORT: $*" >&2; exit 1; }
 
 # The Compose container must be gone, or it still holds the coordinator connection.
-if [ -z "${SKIP_DOCKER_CHECK:-}" ] && docker ps --format '{{.Names}}' | grep -qx zigbee2mqtt; then
+if [ -z "${SKIP_DOCKER_CHECK:-}" ] && docker ps --format '{{.Names}}' | grep -x zigbee2mqtt >/dev/null; then
   die "the Compose zigbee2mqtt container is still running. Wait for compose-deploy to remove it (it runs every 5 minutes)."
 fi
 
