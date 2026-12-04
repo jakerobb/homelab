@@ -128,7 +128,7 @@ fi
 # differently-signed) binary can't linger. Has to happen before Telegraf
 # starts: the firewall judges a listening socket when it's opened.
 SOCKETFILTERFW=/usr/libexec/ApplicationFirewall/socketfilterfw
-if sudo "$SOCKETFILTERFW" --getglobalstate | grep -q "enabled"; then
+if sudo "$SOCKETFILTERFW" --getglobalstate | grep "enabled" >/dev/null; then
   echo "==> Allowing incoming connections to Telegraf through the macOS firewall"
   sudo "$SOCKETFILTERFW" --remove "$TELEGRAF_BIN" >/dev/null 2>&1 || true
   sudo "$SOCKETFILTERFW" --add "$TELEGRAF_BIN"

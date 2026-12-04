@@ -15,7 +15,7 @@ MAX_LOG_AGE_DAYS=3
 
 problems=()
 
-if ! dpkg-query -W -f='${Status}' unattended-upgrades 2>/dev/null | grep -q 'install ok installed'; then
+if ! dpkg-query -W -f='${Status}' unattended-upgrades 2>/dev/null | grep 'install ok installed' >/dev/null; then
   problems+=("unattended-upgrades is not installed (run scripts/unattended-upgrades/install.sh)")
 fi
 
