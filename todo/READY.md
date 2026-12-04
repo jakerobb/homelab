@@ -67,6 +67,7 @@ The old credential should be revoked last, so nothing breaks in between.
 
 Rough inventory, to be checked against the repo, 1Password and each provider before trusting it:
 
+- **Docker Hub:** the read-only token in the `renovate` GitHub Environment (`renovate-on-publish`).
 - **Cloudflare:** the cluster's API token (cert-manager and external-dns, from the `homelab-k8s` vault) and Terraform's
   separate token (`terraform/cloudflare/secrets/`).
 - **TrueNAS:** API keys for democratic-csi (two drivers), and `truenas-exporter`. democratic-csi's key is
