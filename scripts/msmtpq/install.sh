@@ -22,7 +22,7 @@ chmod 644 "$HOME/.msmtprc.sops.sha256"
 # msmtp-mta owns both sendmail symlinks; divert them so package upgrades
 # don't silently put the non-queueing msmtp back.
 for f in /usr/sbin/sendmail /usr/lib/sendmail; do
-  if ! dpkg-divert --list "$f" | grep -q .; then
+  if ! dpkg-divert --list "$f" | grep . >/dev/null; then
     sudo dpkg-divert --local --rename --divert "$f.msmtp-mta" --add "$f"
   fi
   sudo ln -sfn /usr/local/bin/msmtpq-sendmail "$f"

@@ -2927,6 +2927,11 @@ vision LLM). It's a trial. Deployed as [`apps/keystone/`](apps/keystone/applicat
   127.0.0.1. It's a per-user agent, so it only runs once jakerobb is logged in. A vision request from the Studio node
   worked on 2026-12-03 (9s with a cold model load). If Ollama is down, captions fail but search and adoption keep
   working.
+- **Model: `qwen3.5:27b`** (since 2026-12-04; ~20 GB loaded). The first night ran `qwen3.5:9b`, which was fast
+  (~2.5s per 3-frame caption) but kept misreading the gravel driveway as lawn. The 27b loads in ~14s cold, which
+  `keep_alive: 30m` mostly hides, well inside Keystone's 75s `timeout_seconds`. To go back, set `model:` in
+  `configmap.yaml` and restart the Deployment. Scene context could go in `vision.custom_prompt`, but it *replaces*
+  upstream's whole system prompt rather than appending, so it's unused for now.
 - **Storage.** Two `hexos-iscsi` PVCs: `keystone-state` (10Gi: device identity, pinned Protect certs, rotated
   credentials, `activity.sqlite3`, ~1.6 GB of models) and `keystone-pgdata` (5Gi). No backup CronJob yet: losing state
   means re-adopting, and Protect can rebuild the embeddings with retroactive processing. Add one if it graduates
@@ -2950,7 +2955,7 @@ vision LLM). It's a trial. Deployed as [`apps/keystone/`](apps/keystone/applicat
    ```
 
    ```bash
-   ollama pull qwen3.5:9b
+   ollama pull qwen3.5:27b
    ```
 
    Don't also run `brew services start ollama`; both would want port 11434. After `brew upgrade ollama`, restart it

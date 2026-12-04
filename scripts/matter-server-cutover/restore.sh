@@ -21,7 +21,7 @@ CHECK_ONLY=false
 
 die() { echo "ABORT: $*" >&2; exit 1; }
 
-if [ -z "${SKIP_DOCKER_CHECK:-}" ] && docker ps --format '{{.Names}}' | grep -qx matter-server; then
+if [ -z "${SKIP_DOCKER_CHECK:-}" ] && docker ps --format '{{.Names}}' | grep -x matter-server >/dev/null; then
   die "the Compose matter-server container is still running. Wait for compose-deploy to remove it (it runs every 5 minutes)."
 fi
 
