@@ -3090,6 +3090,15 @@ Deployed as [`apps/unbound/`](apps/unbound/application.yaml) →
   Clients don't reliably fail over in DHCP-list order, so the two resolvers
   must answer identically. Change both together. The copy goes away when
   Compose's Unbound retires or is replaced with a generated file.
+- **Negative answers are cached for 60s at most** (`cache-max-negative-ttl`,
+  added 2026-12-05). Without the cap, Unbound keeps an NXDOMAIN for the
+  zone's SOA minimum: 30 minutes for `jakerobb.org`. A new HTTPRoute is live
+  about 40s before external-dns creates its record, so a lookup in that gap
+  (the blackbox probe, a browser) broke the name for half an hour.
+  `proxmox.jakerobb.org` hit this on its first deploy and needed
+  `unbound-control -s /var/unbound/unbound.ctl flush <name>` on every
+  instance: `docker exec unbound …` on rpi5-1, and
+  `kubectl -n unbound exec <pod> -- …` for each pod.
 - **Capabilities.** The image starts as root, binds :53, chroots to
   `/var/unbound` and drops to its `unbound` user. The pod drops ALL
   capabilities and adds back `NET_BIND_SERVICE`, `SETUID`, `SETGID`,

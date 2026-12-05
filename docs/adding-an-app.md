@@ -189,6 +189,12 @@ Traefik/nginx, no `IngressRoute` CRDs.
     check if a brand-new `*.jakerobb.org` hostname mysteriously won't
     resolve from LAN clients even though `dig @1.1.1.1` shows the
     correct record.
+  - **Gotcha:** a lookup made before external-dns creates the record
+    gets NXDOMAIN, and LAN clients may keep it for a minute
+    (Unbound caps negative answers at 60s), longer in a client's own
+    cache. If a new hostname still fails after that, flush it on the
+    client (`sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder`
+    on macOS).
 - **TLS is automatic:** one wildcard `Certificate` for `*.jakerobb.org`
   already backs the Gateway's `https` listener. **No per-app
   cert-manager objects needed, ever.**
