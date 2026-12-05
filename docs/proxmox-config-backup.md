@@ -39,7 +39,7 @@ chmod 700 /usr/local/sbin/proxmox-config-backup.sh
 
 # Test it once by hand before trusting it to cron
 /usr/local/sbin/proxmox-config-backup.sh
-ssh pve-backup@rpi5-1.lan ls -la backups/proxmox/   # from the Proxmox host, confirm the file landed
+ssh -i /root/.ssh/pve-backup-ed25519 pve-backup@rpi5-1.lan ls -la backups/proxmox/   # from the Proxmox host, confirm the file landed
 
 # Install the daily cron job (03:00)
 echo "0 3 * * * root /usr/local/sbin/proxmox-config-backup.sh" > /etc/cron.d/proxmox-config-backup

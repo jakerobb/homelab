@@ -1351,6 +1351,9 @@ every 5 minutes, and Healthchecks.io emails if the pings stop.
   channel, since ntfy integration isn't on the free plan): period 10
   minutes, grace 10 minutes, so an outage is reported 10 to 20 minutes after
   the last ping, and one missed ping or a router reboot doesn't trigger it.
+  For planned outages, pause the check only once Alertmanager has stopped:
+  any ping un-pauses a Healthchecks.io check, so a pause made while
+  Alertmanager still runs lasts at most 5 minutes (learned 2026-12-04).
   The check's description, which goes into the email, is:
   "Homelab alerting heartbeat missed. Alertmanager pings this check every 5
   minutes, from the always-firing Watchdog alert. The pings have stopped:

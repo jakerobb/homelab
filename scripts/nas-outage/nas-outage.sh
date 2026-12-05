@@ -128,8 +128,15 @@ IDLE='trap "exit 0" TERM; while :; do sleep 3600 & wait $!; done'
 # Turns a live Deployment (stdin) into its stand-in: same spec, every PVC volume swapped for an
 # emptyDir, pinned to $NODE, selector made distinct, no Argo tracking. $1 = "seed" adds the
 # init container that waits for the database plus an idle sidecar to export it from later.
+#
+# progressDeadlineSeconds: the restock-radar stand-in sits in its init container for as long as
+# wait_cycle_end takes (up to CYCLE_WAIT_MAX), so its deadline has to outlast that plus the
+# hand-over and startup, or `rollout status` fails the moment it's released (this happened in
+# the 2026-12-04 rehearsal). It must never be exactly 600: the default-progress-deadline admission
+# policy (manifests/admission-policies/) reads 600 as "unset" and lowers it to 180.
 standby_json() {
   jq --arg suffix "$STANDBY_SUFFIX" --arg lbl "$STANDBY_LABEL" --arg node "$NODE" \
+     --argjson pds "$(( CYCLE_WAIT_MAX + 601 ))" \
      --arg bb "$BUSYBOX" --argjson sc "$SC" --arg idle "$IDLE" --arg seed "${1:-}" '
     def res: {requests: {cpu: "5m", memory: "8Mi"}, limits: {memory: "32Mi"}};
     .metadata.name as $name |
@@ -138,7 +145,7 @@ standby_json() {
       metadata: {name: ($name + $suffix), namespace: .metadata.namespace, labels: {($lbl): "true"}},
       spec: {
         replicas: 1, revisionHistoryLimit: 1, strategy: {type: "Recreate"},
-        progressDeadlineSeconds: 600,
+        progressDeadlineSeconds: $pds,
         selector: {matchLabels: (.spec.selector.matchLabels + {($lbl): "true"})},
         template: (.spec.template
           | .metadata.labels += {($lbl): "true"}
@@ -318,6 +325,10 @@ cmd_start() {
   for _ in $(seq 1 30); do after=$(snapshot "$sb_pod" 2>/dev/null) && break; sleep 2; done
   log "After:  $after"
   [[ "$after" == "$before" ]] || warn "the before/after snapshots differ; check restock-radar's UI/metrics before trusting the stand-in"
+  # The helper was deleted without waiting (so the snapshot above isn't delayed); let it finish
+  # terminating, or the check below lists it as still mounting the PVC.
+  kubectl -n "$RR_NS" wait --for=delete "pod/$HELPER" --timeout=120s >/dev/null 2>&1 \
+    || warn "helper pod $HELPER still exists after 120s; delete it before the NAS goes down"
   log "Done. No pod in $RR_NS or $NTFY_NS mounts a PVC now:"
   kubectl get pods -A -o json | jq -r --arg a "$RR_NS" --arg b "$NTFY_NS" \
     '.items[] | select(.metadata.namespace == $a or .metadata.namespace == $b) | select(.spec.volumes[]?.persistentVolumeClaim) | "  STILL MOUNTS A PVC: \(.metadata.namespace)/\(.metadata.name)"'

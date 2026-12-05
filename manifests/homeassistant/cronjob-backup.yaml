@@ -28,6 +28,9 @@ spec:
   schedule: "17 3 * * *"
   timeZone: America/Detroit
   concurrencyPolicy: Forbid
+  # Explicit so ArgoCD self-heal un-suspends it after a maintenance runbook
+  # patches suspend: true (an omitted field is never diffed or restored).
+  suspend: false
   successfulJobsHistoryLimit: 2
   failedJobsHistoryLimit: 3
   jobTemplate:

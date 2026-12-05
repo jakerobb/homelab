@@ -42,9 +42,7 @@ It also doesn't remove the PoE power loss for the control planes. Stopping the w
 Pick a quiet window, and have the switch's rollback ready (the previous firmware version, and a way to reach the UniFi
 controller if the network is down).
 
-1. Every node `Ready`, only `Watchdog` firing, no Argo app OutOfSync or Degraded. Pause the Healthchecks.io check (the
-   dead-man's-switch; see "Dead-man's-switch" in [`../argocd/README.md`](../argocd/README.md)), or it emails 10 to 20
-   minutes into the outage.
+1. Every node `Ready`, only `Watchdog` firing, no Argo app OutOfSync or Degraded.
 2. Snapshot etcd on the jump box: `~/bin/etcd-snapshot-backup.sh`.
 3. Stop everything that writes to HexOS. This is the same procedure as step 3.2 of
    [the RAM upgrade](studio-worker-and-ram-upgrade.md#32-stop-everything-that-writes-to-hexos) with one difference, and
@@ -60,6 +58,11 @@ controller if the network is down).
    # then the StatefulSets, and suspend the CronJobs in those namespaces
    for ns in $(kubectl get pvc -A --no-headers | awk '{print $1}' | sort -u); do kubectl -n "$ns" scale sts --all --replicas=0; kubectl -n "$ns" get cronjob -o name | xargs -r -I{} kubectl -n "$ns" patch {} -p '{"spec":{"suspend":true}}'; done
    ```
+
+   Then pause the Healthchecks.io check (the dead-man's-switch; see "Dead-man's-switch" in
+   [`../argocd/README.md`](../argocd/README.md)), or it emails 10 to 20 minutes into the outage. Do it only once
+   Alertmanager is gone (`kubectl -n monitoring get pods | grep alertmanager` prints nothing): any ping un-pauses the
+   check, so pausing earlier is undone within 5 minutes.
 
 4. Check that no pod still mounts a PVC. The result should be empty (21 PVCs in 15 namespaces on 2026-11-26):
 
@@ -80,7 +83,9 @@ hand: if the switch doesn't bring PoE back by itself, cycle the port from the co
    should show a fresh boot if PoE was dropped. `talosctl etcd status` shows all three members healthy.
 2. All seven nodes `Ready` (`kubectl get nodes`). The Studio's VM and `talos-worker-1` should never have gone down.
 3. Start the Argo controller. Its self-heal restores replicas, StatefulSets and CronJob `suspend` from git, so there's
-   nothing to scale back by hand. Refresh the root app and confirm its revision is current first (an out-of-date root
+   nothing to scale back by hand. (For CronJobs that only works because each manifest sets `suspend: false`
+   explicitly: Argo never diffs or restores a field git leaves out. It didn't on 2026-12-04, and four CronJobs stayed
+   suspended overnight.) Refresh the root app and confirm its revision is current first (an out-of-date root
    once gave a false all-Synced):
 
    ```bash

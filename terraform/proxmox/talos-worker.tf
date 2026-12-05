@@ -38,13 +38,13 @@ resource "proxmox_virtual_environment_vm" "talos_worker" {
   }
 
   memory {
-    # 16 GiB since 2026-11-04 (was 8 GiB, on each of two workers). With HexOS's
-    # 10 GiB that's 26 GiB of the host's 29 GiB usable, the same total as
-    # before the collapse. The workers use well under 4 GiB between them, so
-    # this is mostly headroom for the heavy stateful pods (Prometheus,
-    # ClickHouse). Ballooning is off on every VM, so it can't be clawed back
+    # 24 GiB since 2026-12-04, when the host went from 32 GB to 64 GB (16 GiB
+    # from 2026-11-04, when two 8 GiB workers became one). The same size as
+    # talos-worker-mbp, so the amd64 workers are interchangeable. With HexOS's
+    # 32 GiB that leaves about 5.5 GiB of the host's ~61.5 GiB usable for
+    # Proxmox itself. Ballooning is off on every VM, so it can't be clawed back
     # later.
-    dedicated = 16384
+    dedicated = 24576
     # No `floating` set — ballooning disabled, per root README step 4.
   }
 

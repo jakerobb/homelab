@@ -158,9 +158,11 @@ the way they do when HexOS goes down.
 
 On 2026-09-27 the two workers then in service went from 4 to 8 GiB this way,
 in about a minute each, with no downtime. On 2026-11-04 the second worker was
-removed and talos-worker-1 went to 16 GiB and 8 cores the same way. With
-HexOS's 10 GiB that puts the VMs at 26 GiB of the host's 29.1 GiB usable (2
-GiB of the 32 is reserved for the iGPU; see
-[`../todo/HARDWARE.md`](../todo/HARDWARE.md)). Ballooning is off, so the
-VMs will eventually hold their full allocation, and `free -m` on the host
-should settle at around 26 GiB used.
+removed and talos-worker-1 went to 16 GiB and 8 cores the same way. On
+2026-12-04 the host went from 32 GB to 64 GB, with the VMs stopped (see
+[`studio-worker-and-ram-upgrade.md`](studio-worker-and-ram-upgrade.md)
+phase 3): talos-worker-1 now has 24 GiB and HexOS 32 GiB, 56 GiB of the
+host's 61.5 GiB usable (62,985 MB; 1 GiB of the 64 is reserved for the
+iGPU). Ballooning is off, so the VMs will eventually hold their full
+allocation, and `free -m` on the host should settle at around 56 GiB used.
+The host itself has about 5.5 GiB, so there's no room for a third VM.
