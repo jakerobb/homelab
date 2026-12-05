@@ -80,7 +80,9 @@ hand: if the switch doesn't bring PoE back by itself, cycle the port from the co
    should show a fresh boot if PoE was dropped. `talosctl etcd status` shows all three members healthy.
 2. All seven nodes `Ready` (`kubectl get nodes`). The Studio's VM and `talos-worker-1` should never have gone down.
 3. Start the Argo controller. Its self-heal restores replicas, StatefulSets and CronJob `suspend` from git, so there's
-   nothing to scale back by hand. Refresh the root app and confirm its revision is current first (an out-of-date root
+   nothing to scale back by hand. (For CronJobs that only works because each manifest sets `suspend: false`
+   explicitly: Argo never diffs or restores a field git leaves out. It didn't on 2026-12-04, and four CronJobs stayed
+   suspended overnight.) Refresh the root app and confirm its revision is current first (an out-of-date root
    once gave a false all-Synced):
 
    ```bash
