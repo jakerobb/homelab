@@ -2,11 +2,12 @@
 
 ## Current state
 
-_(as of 2026-12-03)_
+_(as of 2026-12-04)_
 
 - **Talos v1.14.7** on the three Image Factory workers (`talos-worker-1`, `talos-worker-mbp`, `talos-worker-studio`); **v1.14.5** on the four
-  Pi 5 nodes (3 control planes and `talos-worker-3`). **Don't upgrade a Pi node with the fork's `v1.14.7-1`:** it broke
-  `talos-worker-3`'s boot (see "Pi 5: fork v1.14.7-1 breaks boot"). **Kubernetes v1.37.3**.
+  Pi 5 nodes (3 control planes and `talos-worker-3`). **Don't upgrade a Pi node with the fork's `v1.14.7-1` or
+  `v1.14.7-2`:** both broke `talos-worker-3`'s boot, and the control planes are the same board (see "Pi 5: fork v1.14.7-1
+  breaks boot"). **Kubernetes v1.37.3**.
   Upgrade procedure: [`../skills/rolling-node-change/instructions.md`](../skills/rolling-node-change/instructions.md).
 - 3-node control plane on Raspberry Pi 5 (4GB), already installed and working.
   Control planes use a **custom installer image**, `ghcr.io/yama6a/talos-raspberry-pi5:v1.14.5-1`,
@@ -493,7 +494,60 @@ install writes it to the ESP.
    `v1.14.5-1` image's firmware boot tree. Leave `config.txt`, `u-boot.bin` and `EFI/` alone.
 4. Remove the SD card and boot.
 
-`talos-worker-3`'s other GRUB slot still holds v1.14.7. Don't select it.
+`talos-worker-3`'s other GRUB slot (`B`) still holds v1.14.7. Don't select it.
+
+Getting the `v1.14.5-1` files onto the Pi: the jump box's firewall rejects inbound HTTP (correctly; don't open it), so
+serve a tarball of the device trees and `overlays/` from a Mac on the Server VLAN (`python3 -m http.server --bind <mac-ip>`),
+`curl` it from the Pi and check its SHA-256 before using it. A copy of the `v1.14.5-1` set is on the jump box at
+`~/dtbcmp/fw-1.14.5-1`, and matches the image.
+
+### `v1.14.7-2` fails the same way, and why (2026-12-04)
+
+`talos-worker-3` was upgraded to a combined image on `v1.14.7-2` (pinned by digest, `sha256:9b52b7e2…`, with the
+`hive.2` `u-boot.bin`; the ESP check was skipped because it always fails this node's layout). It rebooted and never came
+back on the network, the same as with `-1`, and was recovered with the steps above. `-2` ships device trees byte-identical
+to `-1`'s; only the kernel commit changed (`raspberrypi/linux@0509e035d8a0`, vs `3eddc9976f7a` in `-1` and
+`7bc8e3ebb16d` in `v1.14.5-1`).
+
+**Where it dies.** With `boot_delay=150` on the kernel line (the fork's kernel has `CONFIG_BOOT_PRINTK_DELAY`), the HDMI
+console through the JetKVM is readable. The v1.14.7 kernel gets through USB, RTC and framebuffer init, brings up RP1's
+PCIe link (`brcm-pcie 1000120000.pcie: link up, 5.0 GT/s PCIe x4`) and enumerates it (`[1de4:0001]`), and the last
+lines before a hard reset (no panic or oops) are:
+
+```
+pci 0002:01:00.0: calling __UNIQUE_ID_of_pci_make_dev_node... took 43 usecs
+rp1_pci 0002:01:00.0: enabling device (0000 -> 0002)
+```
+
+**Two RP1 drivers.** On the working v1.14.5 nodes the same probe runs and fails harmlessly, and a second driver takes
+over:
+
+```
+rp1_pci 0002:01:00.0: enabling device (0000 -> 0002)
+OF: resolver: node label 'clk_rp1_xosc' not found in live devicetree symbols table
+rp1_pci 0002:01:00.0: probe with driver rp1_pci failed with error -22
+rp1 0002:01:00.0: chip_id 0x20001927
+```
+
+`rp1_pci` is the upstream driver (`CONFIG_MISC_RP1`, which loads RP1's nodes as an overlay); `rp1` is Raspberry Pi's
+downstream one (`CONFIG_MFD_RP1`, which expects RP1 in the board device tree, as Raspberry Pi's device trees have it).
+Both fork kernels, `v1.14.5-1` and `v1.14.7-2`, build both in. (To check an image: `usr/install/arm64/vmlinuz.efi` is
+a UKI whose kernel is a zstd EFI zboot image at the first `zimg` marker; decompress that payload and gunzip the config
+between `IKCFG_ST` and `IKCFG_ED`. A running node's `talosctl read /proc/config.gz` gives the same.) Raspberry
+Pi's own `bcm2712_defconfig` at `0509e035d8a0` enables only `CONFIG_MFD_RP1`. So on these device trees the upstream
+driver always probes first and always fails, and its error path changed between the two kernels: the only
+`drivers/misc/rp1` commit in the range is `bc01e7408d8a` ("misc: rp1: clear chained IRQ handlers on teardown"). That's
+the leading suspect, not proven: the console captures were 4 s apart, so a few lines before the reset may be missing.
+The likely fix is the fork building with `CONFIG_MISC_RP1` off, to match Raspberry Pi's config.
+
+**Why the NVMe disappears too.** The v1.14.7 device trees add a `pcie1_3v3` regulator for the NVMe slot
+(`pcie@1000110000`, `vpcie3v3-supply`) switched by RP1's GPIO 28 (Raspberry Pi commit `c68d8226d082`, "Add a regulator
+for pcie 3v3"). So the NVMe can't power up until RP1 is working, and when RP1 fails the node loses its NIC and its disk
+together. On v1.14.5 the NVMe link comes up before RP1's.
+
+**Not the board revision.** `talos-worker-3` and all three control planes report `Raspberry Pi 5 Model B Rev 1.1`
+(BCM2712 D0), and the regulator change is in the standard `bcm2712-rpi-5-b.dtb` too. Expect the control planes to fail
+the same way. The EEPROM bootloader was current (2026-05-26), so it isn't that either.
 
 ## ESP size
 
@@ -1228,7 +1282,7 @@ decoupled name (the Mac Studio's worker is `talos-worker-studio`, named for its 
 - **Address:** `192.168.102.35`, MAC `88:a2:9e:2b:0c:2d` (UniFi DHCP reservation). `.33` is TrueNAS, so the next
   free `.3x` slot was used rather than the `.21`-`.29` "physical host" range, matching `talos-worker-mbp` (`.34`).
 - **ESP is only 99 MiB** and it boots through GRUB, because of how it was written. See "ESP size". It's on v1.14.5;
-  its v1.14.7 upgrade failed (see "Pi 5: fork v1.14.7-1 breaks boot").
+  its v1.14.7 upgrades (fork `-1` and `-2`) failed (see "Pi 5: fork v1.14.7-1 breaks boot").
 - **Image:** the control planes' Pi 5 image, `ghcr.io/yama6a/talos-raspberry-pi5` `v1.14.2-1`, written as a raw disk
   image (`metal-arm64-rpi5.raw.xz`, `dd` from the new Pi booted from SD) with `/u-boot.bin` on the EFI
   partition swapped for the `hive.2` build (see "Pi 5 U-Boot fix"). So it
