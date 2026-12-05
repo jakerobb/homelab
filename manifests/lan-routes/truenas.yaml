@@ -1,0 +1,63 @@
+# TrueNAS web UI on the HexOS VM (Server VLAN, 192.168.102.33).
+# Deliberately NOT gated by Authelia: the app has its own login.
+#
+# Plain HTTP to the backend: TrueNAS serves its UI on :80 without redirecting
+# to HTTPS, and its HTTPS certificate is the self-signed `localhost` default,
+# which BackendTLSPolicy can't be told to accept. Its nginx answers `/` with
+# an absolute redirect to http://<Host>/ui/, so the route redirects `/` to
+# `/ui/` itself and the browser stays on HTTPS.
+apiVersion: v1
+kind: Service
+metadata:
+  name: truenas
+  namespace: lan-routes
+spec:
+  ports:
+    - name: http
+      port: 80
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: truenas
+  namespace: lan-routes
+  labels:
+    kubernetes.io/service-name: truenas
+    endpointslice.kubernetes.io/managed-by: argocd
+addressType: IPv4
+ports:
+  - name: http
+    port: 80
+    protocol: TCP
+endpoints:
+  - addresses:
+      - 192.168.102.33
+    conditions:
+      ready: true
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: truenas
+  namespace: lan-routes
+spec:
+  parentRefs:
+    - name: homelab-gateway
+      namespace: gateway-system
+  hostnames:
+    - truenas.jakerobb.org
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /ui/
+            statusCode: 302
+    - backendRefs:
+        - name: truenas
+          port: 80

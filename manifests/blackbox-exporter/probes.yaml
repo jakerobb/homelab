@@ -45,6 +45,8 @@ spec:
           - https://prometheus.jakerobb.org/
           - https://influxdb.jakerobb.org/
           - https://optimizer.jakerobb.org/
+          - https://proxmox.jakerobb.org/
+          - https://truenas.jakerobb.org/
           - https://ntfy.jakerobb.org/
           - https://radar.jakerobb.org/
           - https://restock-radar.jakerobb.org/

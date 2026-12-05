@@ -189,12 +189,15 @@ pages:
                   - title: ArgoCD
                     url: https://argocd.jakerobb.org
                     icon: di:argo-cd
-                  - title: HexOS/TrueNAS
+                  - title: HexOS
                     url: https://7d3b4ea47977d8b0eb88df16db55961a99330cfb.local.hexos.com:43705/
-                    icon: di:truenas-scale
+                    icon: di:hexos
                   - title: Proxmox
-                    url: https://proxmox.lan:8006
+                    url: https://proxmox.jakerobb.org
                     icon: di:proxmox
+                  - title: TrueNAS
+                    url: https://truenas.jakerobb.org
+                    icon: di:truenas-scale
                   - title: UniFi Gateway
                     url: https://gateway.jakerobb.org
                     icon: di:unifi

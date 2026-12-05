@@ -3183,8 +3183,19 @@ through `homelab-gateway` like everything else. Deployed as
   private key was deleted after signing. The KVM's certificate and key are in
   1Password. To replace the certificate, make a new CA, sign a new
   certificate, upload it, and replace the ConfigMap.
-- **Auth.** Home Assistant, Scrypted, the UniFi gateway and the KVM keep their
-  own logins and skip forward-auth. Home Assistant has to, since its phone
+- **Proxmox and TrueNAS (added 2026-12-05).** `proxmox.jakerobb.org` goes to
+  pveproxy over HTTPS on `:8006`. Its node certificate is signed by the host's
+  own cluster CA and names `proxmox.lan`, so the BackendTLSPolicy trusts that
+  CA ([`proxmox-backend-ca.yaml`](../manifests/lan-routes/proxmox-backend-ca.yaml),
+  from `/etc/pve/pve-root-ca.pem`, valid until 2036) and checks `proxmox.lan`.
+  If the Proxmox CA is ever regenerated (`pvecm updatecerts --force`), replace
+  the ConfigMap. `truenas.jakerobb.org` goes to TrueNAS over plain HTTP on `:80`,
+  because its HTTPS certificate is the self-signed `localhost` default. Its nginx
+  redirects `/` to an absolute `http://` URL, so the route sends `/` to `/ui/`
+  itself. Both hosts are on the Server VLAN with the cluster nodes, so no
+  firewall rule was needed.
+- **Auth.** Home Assistant, Scrypted, the UniFi gateway, the KVM, Proxmox and
+  TrueNAS keep their own logins and skip forward-auth. Home Assistant has to, since its phone
   app can't do an Authelia login. Everything else gets the `ExternalAuth`
   filter. Grafana's and VictoriaLogs' routes were here too until 2026-10-01,
   when the Compose observability stack was retired. InfluxDB's route was here

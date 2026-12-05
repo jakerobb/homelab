@@ -1,0 +1,67 @@
+# Proxmox VE web UI on the MS-A2 (Server VLAN, 192.168.102.21).
+# Deliberately NOT gated by Authelia: the app has its own login.
+#
+# pveproxy only serves HTTPS, on :8006. Its node certificate is signed by the
+# host's own cluster CA (proxmox-backend-ca.yaml) and names proxmox.lan, so
+# the BackendTLSPolicy validates against that CA and hostname.
+apiVersion: v1
+kind: Service
+metadata:
+  name: proxmox
+  namespace: lan-routes
+spec:
+  ports:
+    - name: https
+      port: 8006
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: proxmox
+  namespace: lan-routes
+  labels:
+    kubernetes.io/service-name: proxmox
+    endpointslice.kubernetes.io/managed-by: argocd
+addressType: IPv4
+ports:
+  - name: https
+    port: 8006
+    protocol: TCP
+endpoints:
+  - addresses:
+      - 192.168.102.21
+    conditions:
+      ready: true
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: proxmox
+  namespace: lan-routes
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: proxmox
+  validation:
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: proxmox-backend-ca
+    hostname: proxmox.lan
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: proxmox
+  namespace: lan-routes
+spec:
+  parentRefs:
+    - name: homelab-gateway
+      namespace: gateway-system
+  hostnames:
+    - proxmox.jakerobb.org
+  rules:
+    - backendRefs:
+        - name: proxmox
+          port: 8006
