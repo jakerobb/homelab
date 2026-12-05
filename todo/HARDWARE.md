@@ -2,15 +2,6 @@
 
 This document enumerates my hardware plans.
 
-## Upcoming
-
-### Additional K8s nodes
-
-* I have an M5 Ultra Mac Studio with 96GB of RAM on order; it should arrive in November. I plan to run a Talos worker in
-  a VM on this machine. It becomes `talos-worker-studio`. The plan, together with collapsing the MS-A2 workers and the
-  MS-A2's 64 GB RAM upgrade, is in
-  [`../docs/studio-worker-and-ram-upgrade.md`](../docs/studio-worker-and-ram-upgrade.md).
-
 ## Todo items
 
 * Run two CAT6 cables from the rack switch to the living room AV cupboard, replacing existing uplinks from the Pro XG 8
@@ -22,14 +13,6 @@ This document enumerates my hardware plans.
 * Move the RPi mount to the back rail to free up space in the rack
 * Move the PDU Pro to the back rail to free up space in the rack.
     * This will require cutting power to _everything_. Need to figure out how to prep for that.
-* Shrink the MS-A2's integrated-graphics memory reservation in the BIOS, to give Proxmox VMs ~1 GiB more RAM.
-  The firmware reserves 2 GiB for the Radeon iGPU (`0x7b8000000–0x837ffffff` in the boot log). The setting is
-  **Advanced → AMD CBS → NBIO Common Options → GFX Configuration → UMA Frame buffer Size** (BIOS is AMI 1.03, 12/2025),
-  shown only while iGPU Configuration is `UMA_SPECIFIED`. Its choices are Auto and 1G to 16G; there's no 512M.
-  **Set to 1G on 2026-12-04** during the RAM upgrade
-  ([`../docs/studio-worker-and-ram-upgrade.md`](../docs/studio-worker-and-ram-upgrade.md) 3.6). Confirmed: `free -m`
-  total went from 61,977 MB to 62,985 MB. Don't disable the iGPU entirely: the HDMI console is the only way in if
-  networking breaks. (Done; move to DONE.md in the 3.10 cleanup.)
 * Figure out why the WLED controller is offline. Did a power connection from the Meanwell PSU come loose?
 * Learn how to connect multiple LED strips together (have to solder _under_ the clear rubber diffusion cover somehow)
   and then connect all the strips.

@@ -6,7 +6,7 @@ One runbook for three connected changes, in three phases so that only the last o
 |---|---|---|---|
 | 1 | Now | No | Collapse the two MS-A2 workers into one (16 GiB, 8 cores); stage the Studio's config |
 | 2 | Studio arrives | No | Add `talos-worker-studio` as a QEMU VM on the Mac Studio (done 2026-11-06); soak; later retire `talos-worker-mbp` |
-| 3 | RAM in hand | **Yes, HexOS and every volume** | Swap the MS-A2's SODIMMs to 64 GB, give HexOS 32 GiB and `talos-worker-1` 24 GiB, restart |
+| 3 | RAM in hand | **Yes, HexOS and every volume** | Swap the MS-A2's SODIMMs to 64 GB, give HexOS 32 GiB and `talos-worker-1` 24 GiB, restart (done 2026-12-04) |
 
 ## Why these numbers
 
@@ -328,6 +328,17 @@ If it wedges anyway, see [Restarting a wedged VM](#restarting-a-wedged-vm).
 ---
 
 ## Phase 3: RAM in hand (the outage)
+
+**Done 2026-12-04.** How it went, for next time:
+
+- The outage ran from about 19:14 to 00:08, most of it memtest: two passes of memtest86+ on 62.7 GB took about 4
+  hours (the first, shorter pass about an hour). Budget for that, or start it before the evening.
+- The carve-out worked. restock-radar and ntfy stayed up throughout; the hand-overs took 5 and 11 seconds. The first
+  rehearsal failed on the stand-in's progress deadline (fixed in the script).
+- Pausing the Healthchecks.io check before Alertmanager stopped didn't hold: a ping un-pauses it (3.2 now says when).
+- SigNoz's ClickHouse StatefulSet stayed at 0 after Argo came back and needed scaling up by hand (3.9).
+- Home Assistant, zigbee2mqtt and mosquitto all have PVCs, so Zigbee lights and smart switches don't respond for the
+  whole window. An Inovelli switch's air-gap tab still cuts its load.
 
 The MS-A2 has two SODIMM slots, so this is a swap, not an addition. Keep the old sticks as a fallback.
 

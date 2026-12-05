@@ -12,9 +12,9 @@ flowchart TB
         rpi["rpi5-1 (.2)<br/>jump box + Docker Compose"]
         cp["Talos control plane<br/>talos-cp-1/2/3 (.11-.13), VIP .10"]
         wpi["talos-worker-3 (.35)<br/>Raspberry Pi 5 16GB"]
-        subgraph msa2["MS-A2 (.21), Proxmox VE"]
-            w1["talos-worker-1 (.31)"]
-            hexos["HexOS / TrueNAS (.33)<br/>storage pool"]
+        subgraph msa2["MS-A2 (.21), Proxmox VE, 64GB"]
+            w1["talos-worker-1 (.31)<br/>24 GiB"]
+            hexos["HexOS / TrueNAS (.33)<br/>storage pool, 32 GiB"]
         end
         ups["CyberPower UPS"]
     end
@@ -23,9 +23,13 @@ flowchart TB
         w3["talos-worker-mbp (.34)"]
     end
 
+    subgraph studio["Mac Studio, QEMU"]
+        ws["talos-worker-studio (.36)"]
+    end
+
     rpi -- "talosctl / kubectl / terraform" --> cp
-    cp --- w1 & w3 & wpi
-    w1 & w3 & wpi -- "iSCSI + NFS volumes" --> hexos
+    cp --- w1 & w3 & wpi & ws
+    w1 & w3 & wpi & ws -- "iSCSI + NFS volumes" --> hexos
     rpi -- "USB (NUT)" --- ups
 ```
 
@@ -36,12 +40,13 @@ flowchart TB
   credentials and the Terraform runner. It also hosts the cron jobs for backups
   and alert emails.
 - **The Kubernetes cluster** runs [Talos Linux](../talos/README.md): three
-  Raspberry Pi 5 control-plane nodes and three workers: a VM on the MS-A2, a VM
-  on the MacBook Pro and a 16GB Raspberry Pi 5. Workloads are moving off
+  Raspberry Pi 5 control-plane nodes and four workers: a VM on the MS-A2, a VM
+  on the MacBook Pro, a VM on the Mac Studio and a 16GB Raspberry Pi 5. Workloads are moving off
   rpi5-1's Compose stack into the cluster one at a time
   (see [the plan](../todo/READY.md)).
 - **HexOS** (TrueNAS underneath) is a VM on the MS-A2 with the two big NVMe
-  drives passed through. It holds the family's shared files and every
+  drives passed through. The MS-A2 has 64GB, split between HexOS (32 GiB) and
+  `talos-worker-1` (24 GiB), and runs nothing else. It holds the family's shared files and every
   Kubernetes persistent volume, so when HexOS is down, every stateful app in
   the cluster is down too. See [HexOS install](hexos-install.md) and
   [NFS storage](nfs-storage.md).

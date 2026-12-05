@@ -3,6 +3,17 @@
 Completed cluster-readiness work, kept for reference — what was decided, why, and where the resulting configuration
 lives. Roughly grouped by topic rather than strict chronological order.
 
+## MS-A2 to 64 GB, Studio worker, iGPU buffer (2026-12-04)
+
+**Done.** The runbook is [`../docs/studio-worker-and-ram-upgrade.md`](../docs/studio-worker-and-ram-upgrade.md); all
+three phases are complete. `talos-worker-studio` joined on 2026-11-06. On 2026-12-04 the MS-A2 went from 32 GB to 64 GB
+(two passes of memtest86+, about 4 hours, no errors), Proxmox VE 9.2 to 9.3.1 (kernel 7.0.14-32), and TrueNAS 25.10.7
+to 25.10.8. HexOS now has 32 GiB and `talos-worker-1` 24 GiB, the same as `talos-worker-mbp`, leaving about 5.5 GiB for
+the host. The BIOS's UMA Frame buffer Size went from 2G to 1G (Advanced, AMD CBS, NBIO Common Options, GFX
+Configuration), and `free -m` on the host went from 61,977 MB to 62,985 MB. The iGPU stays enabled for the HDMI
+console. restock-radar and ntfy kept running through the outage on their stand-ins (`scripts/nas-outage/nas-outage.sh`),
+with hand-overs of 5 and 11 seconds.
+
 ## SigNoz log ingestion stalled twice, now alerted (2026-11-22)
 
 **Done.** Log ingestion stopped for about 8 hours on 2026-11-21 and again on 2026-11-22, unnoticed both times. First,
@@ -116,7 +127,8 @@ sessions dropped), with no stall and no `detected conn error`, `timing out comma
 last 24 hours either. The `ISCSIVolumeWritesStopped` and `ContainerOOMKilledRepeatedly` alerts in
 `argocd/apps/kube-prometheus-stack/application.yaml` stay as the tripwire, replacing the daily check. If it returns, the fallback is
 raising `scst_max_cmd_mem` / `scst_max_dev_cmd_mem` (2486 and 994 MB at 10GB of RAM, scaled to 25% of RAM; read-only module
-parameters, so a modprobe option plus a reload or NAS reboot, which a TrueNAS update may undo). The unexplained 94-second outage of
+parameters, so a modprobe option plus a reload or NAS reboot, which a TrueNAS update may undo). Since 2026-12-04
+HexOS has 32 GiB, so the limits are 8024 and 3209 MB, more than three times what they were when this was fixed. The unexplained 94-second outage of
 all four workers on 2026-10-08 17:15 EDT was never explained and has not recurred.
 
 ## rpi5-1 host firewall: enforcing
