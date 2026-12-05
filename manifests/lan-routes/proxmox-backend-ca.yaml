@@ -1,0 +1,46 @@
+# Public certificate of the Proxmox host's own cluster CA (PVE Cluster
+# Manager CA, /etc/pve/pve-root-ca.pem on the host), which signs the node
+# certificate pveproxy serves on :8006. proxmox.yaml's BackendTLSPolicy
+# verifies against it. Public, so safe to commit. Valid until 2036; the node
+# certificate it signs (for proxmox.lan) is renewed by Proxmox itself.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: proxmox-backend-ca
+  namespace: lan-routes
+data:
+  ca.crt: |
+    -----BEGIN CERTIFICATE-----
+    MIIF3TCCA8WgAwIBAgIUORJtOJwjT6vornu1miNmYptSOKgwDQYJKoZIhvcNAQEL
+    BQAwdjEkMCIGA1UEAwwbUHJveG1veCBWaXJ0dWFsIEVudmlyb25tZW50MS0wKwYD
+    VQQLDCRiODdjNWFkMC01Zjk5LTRjZjAtYWQ2NC0zNjE4NzU4OTBhZDUxHzAdBgNV
+    BAoMFlBWRSBDbHVzdGVyIE1hbmFnZXIgQ0EwHhcNMjYwOTEwMjIyMjA5WhcNMzYw
+    OTA3MjIyMjA5WjB2MSQwIgYDVQQDDBtQcm94bW94IFZpcnR1YWwgRW52aXJvbm1l
+    bnQxLTArBgNVBAsMJGI4N2M1YWQwLTVmOTktNGNmMC1hZDY0LTM2MTg3NTg5MGFk
+    NTEfMB0GA1UECgwWUFZFIENsdXN0ZXIgTWFuYWdlciBDQTCCAiIwDQYJKoZIhvcN
+    AQEBBQADggIPADCCAgoCggIBALH4T05zNeZhKyttW0AKAdlilEMYVTrJekUgJo5+
+    h51EjF3W0nKL3Ux/MvdoUGxfmMBA0D9jzBjSyah4EVdokB5dpHyvdxGQfe/Zhn6O
+    J9DDqsSXzUMWhOTtgYCwnmd7IOhADb882EKKX/EwrF7VJzaeGgQm+MrGNllRM1j5
+    X6Ox43rHPVAlVKgx3P5aYPjquWEVf+O4ehbOgwLEznbfYmPJlx2MpZVfrG6MESlp
+    mwO+o0lrzRrQtshmmsSiUBDd+Ipp+SFJQMWzcHRunwlGe/W836yv5Rw6p4NgdomA
+    pGSgKMQyyCvBtouC1PqccX2h/IFi6j7Wl5QGlV+A1LYHsTpy/b//WzxHwhCJ5Y6o
+    Ij41/nHxJOJ1stAzjvOQzNsRAQqN0Ju6j6+BLT0dol+b0AWU0HeBqDH1i9uuUFGa
+    moIfiPxsvbKWkwYwmQ4xQBei/d3MF8IvU2M9iPw7TAcnc9QanRyBJf4KUT/rJFNv
+    Q9cQxNSLN3PxzxABwAusHfahRHG5JbMdocTX0RfDkdSG9jAEL9V7oGEcrkyMkZ1H
+    Akj+/xV2gnw02+KmpWiebmlG5MghLnqzsue7e3wOeiQfKisqC0MHUPTMDciyd5/L
+    qG2UmjOwrFaWW1hclx/Udo3OHNN48yFxFByIldlTvw9ulyaMvWp6revxKpO/kxdN
+    K4k9AgMBAAGjYzBhMB0GA1UdDgQWBBSxlwNN3+2Qyd+YT8lTCtaRmn/MBzAfBgNV
+    HSMEGDAWgBSxlwNN3+2Qyd+YT8lTCtaRmn/MBzAPBgNVHRMBAf8EBTADAQH/MA4G
+    A1UdDwEB/wQEAwIBBjANBgkqhkiG9w0BAQsFAAOCAgEATDYkgTGrX3IVFl7sfV3G
+    FiSA195zZ+iFH+Fy2UnYM6w5bRRj8oyULMnRHHsQAP+dwtrSMXzZYPRcjJ2Wp0rH
+    ctrOKvluLRmqVW4gW5kZ+QFzFolH4DPpY96Emho5nibuO7oyc53303JDdfSJseAP
+    Z3ANnU+FiMc135vZ+Ylr2I+bjjxqgu8895e0bUT3OJbwmzILnDClnjBIp0S9VScK
+    SQNHXDFpKBOo1kM63pY9dPhIh2sJKRZPTxqWZzEqbFC2V0YYJm1gPIy35oT9yPk9
+    A+keROswgsHc/TRfFwHjzCQSTmPs2MNC0ntDJlrwxl+GS1vsXh2L0hYGfgLq1AWk
+    /L0nAnlOi05T5voF+AxblMhsOLByfjRFErFnihCcl01Pm/YJn6bP0v50CItKfB88
+    NXS7RUf1dp6h97TfH4BaZDfNylmmISbNbSVxZoFPFayZYxyAhdcBd8EvdohCU0xB
+    Ku8H4eemieqTsux6spilwM1y3BeSXB4gVySrs/HNqHWsw3LNxb4+Ah1Ag/zt6I3u
+    xxISZwh3hkOmSN+Tep5TDSIPdkOsFl5zGYM2ZEZCSwy4zwbRmbret3pYUY+rJznm
+    gCtRHzB008SJVYwj6zdGR0Ptt0xZ596/tiyRrZM0xZIhCjCjIASuupfKHvTiqx9i
+    zZai2ydk+pGOX+mGsJaZOdI=
+    -----END CERTIFICATE-----
