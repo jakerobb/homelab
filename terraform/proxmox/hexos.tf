@@ -91,14 +91,17 @@ resource "proxmox_virtual_environment_vm" "hexos" {
   }
 
   memory {
-    # 10GB, up from 8GB (2026-10-08). With 8GB, SCST (the iSCSI target) failed
-    # to allocate 8 MiB command buffers in bursts ("Allocation of sgv_pool_obj
-    # failed (size 8388608)" in /var/log/scst.log), answered BUSY/QUEUE FULL,
-    # and a worker's write timed out after 180s: the Prometheus volume stalls
-    # of 2026-09-29, 10-05 and 10-07. The Proxmox host has 32GB: two 8GB Talos
-    # workers + this VM + ~2.5GB for Proxmox itself leaves no room for more
-    # than ~10GB here.
-    dedicated = 10240
+    # 32 GiB, up from 10 GiB (the host went from 32 GB to 64 GB on 2026-12-04).
+    # The host only runs this VM and talos-worker-1 (24 GiB) until the NAS
+    # moves to its own box, so the rest goes here: a bigger ZFS ARC, and SCST
+    # (the iSCSI target) sizes its command-memory limits at 25% of RAM, so
+    # about 8 GB total and 3.3 GB per device, against about 2.5 GB and 1 GB at
+    # 10 GiB. The earlier bump from 8 GiB (2026-10-08) was for SCST failing to
+    # allocate 8 MiB command buffers ("Allocation of sgv_pool_obj failed (size
+    # 8388608)" in /var/log/scst.log), the cause of the Prometheus volume
+    # stalls of 2026-09-29, 10-05 and 10-07. 32 + 24 leaves about 5.5 GiB of
+    # the host's ~61.5 GiB usable (1 GiB goes to the iGPU) for Proxmox itself.
+    dedicated = 32768
     # No `floating` set — ballooning disabled. ZFS wants to size its ARC
     # against a stable amount of RAM; Proxmox reclaiming memory out from
     # under it fights that.

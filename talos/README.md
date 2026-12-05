@@ -959,7 +959,8 @@ This started as two workers (`talos-worker-1` and `-2`) on the MS-A2: with only
 have left the cluster with zero schedulable capacity. That reasoning stopped
 applying once the Pi (`talos-worker-3`) and the MacBook Pro VM joined as workers
 on other machines, so on 2026-11-04 `talos-worker-2` was drained, deleted and
-destroyed, and `talos-worker-1` was grown to 8 vCPU / 16GB RAM. (Two VMs on one
+destroyed, and `talos-worker-1` was grown to 8 vCPU / 16GB RAM, then to 24GB on
+2026-12-04 when the MS-A2 went to 64GB. (Two VMs on one
 host shared its fate anyway, and each node cost about 1.5GiB of overhead.) Naming
 is deliberately decoupled from "msa2" — more physical machines are coming later,
 and a worker's name shouldn't imply which box it happens to run on today.
@@ -975,7 +976,7 @@ as more of each show up.
 It needs a DHCP reservation on the UCG (matching the fixed MAC above). `.32` is
 free again.
 
-8 vCPU, 16GB RAM. (Proxmox's `cores` is a vCPU count, not a physical-core
+8 vCPU, 24GB RAM, the same as `talos-worker-mbp`. (Proxmox's `cores` is a vCPU count, not a physical-core
 reservation — the host scheduler spreads vCPU threads across all 32 logical
 threads/16 physical cores of the 8945HX as needed, so 8 vCPUs leaves comfortable
 headroom.)

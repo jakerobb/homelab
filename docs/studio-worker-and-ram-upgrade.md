@@ -6,15 +6,17 @@ One runbook for three connected changes, in three phases so that only the last o
 |---|---|---|---|
 | 1 | Now | No | Collapse the two MS-A2 workers into one (16 GiB, 8 cores); stage the Studio's config |
 | 2 | Studio arrives | No | Add `talos-worker-studio` as a QEMU VM on the Mac Studio (done 2026-11-06); soak; later retire `talos-worker-mbp` |
-| 3 | RAM in hand | **Yes, HexOS and every volume** | Swap the MS-A2's SODIMMs to 64 GB, give HexOS 24 GiB, restart |
+| 3 | RAM in hand | **Yes, HexOS and every volume** | Swap the MS-A2's SODIMMs to 64 GB, give HexOS 32 GiB and `talos-worker-1` 24 GiB, restart (done 2026-12-04) |
 
 ## Why these numbers
 
 - **The workers don't need the RAM.** In early November 2026 the MS-A2 workers used 2.1 and 2.4 GiB of 8, mbp 6.6 of 24
   and worker-3 5.1 of 16. The only documented memory problem is HexOS: SCST (the iSCSI target) sizes its buffer limits
   at 25% of the NAS's RAM (40% of that per device), and its allocation failures stalled volumes on 2026-09-29, 10-05,
-  10-07 and 10-11 (see [`../todo/READY.md`](../todo/READY.md)). 24 GiB gives roughly 6 GiB and 2.4 GiB there, against
-  about 2.5 GiB and 1 GiB at 10 GiB.
+  10-07 and 10-11 (see [`../todo/READY.md`](../todo/READY.md)). 32 GiB gives roughly 8 GiB and 3.2 GiB there, against
+  about 2.5 GiB and 1 GiB at 10 GiB. The plan was 24 GiB until 2026-12-04, when it became 32 GiB plus a 24 GiB worker:
+  the host will only ever run these two VMs (the MS-A2 becomes a bare-metal Talos node once the NAS has its own box),
+  so there's no reason to leave RAM spare.
 - **One worker per machine.** Two VMs on one host share its fate, and each Talos node costs about 1.5 GiB of fixed
   overhead (cilium-agent, envoy, otel, kubelet). The "two workers on purpose" comment in
   [`../terraform/proxmox/talos-worker.tf`](../terraform/proxmox/talos-worker.tf) was about keeping capacity while one
@@ -30,9 +32,9 @@ Final layout:
 
 | Machine | Node | Size |
 |---|---|---|
-| MS-A2 (64 GB, about 62 GiB visible) | HexOS VM | 24 GiB, 6 cores |
-| | `talos-worker-1` | 16 GiB, 8 cores |
-| | Proxmox host + spare | about 22 GiB |
+| MS-A2 (64 GB, about 61.5 GiB visible) | HexOS VM | 32 GiB, 6 cores |
+| | `talos-worker-1` | 24 GiB, 8 cores (the same as `talos-worker-mbp`) |
+| | Proxmox host | about 5.5 GiB |
 | Mac Studio | `talos-worker-studio` (`.36`) | 40 GiB, 16 vCPUs |
 | Pi 5 16 GB | `talos-worker-3` (`.35`) | unchanged |
 
@@ -327,6 +329,17 @@ If it wedges anyway, see [Restarting a wedged VM](#restarting-a-wedged-vm).
 
 ## Phase 3: RAM in hand (the outage)
 
+**Done 2026-12-04.** How it went, for next time:
+
+- The outage ran from about 19:14 to 00:08, most of it memtest: two passes of memtest86+ on 62.7 GB took about 4
+  hours (the first, shorter pass about an hour). Budget for that, or start it before the evening.
+- The carve-out worked. restock-radar and ntfy stayed up throughout; the hand-overs took 5 and 11 seconds. The first
+  rehearsal failed on the stand-in's progress deadline (fixed in the script).
+- Pausing the Healthchecks.io check before Alertmanager stopped didn't hold: a ping un-pauses it (3.2 now says when).
+- SigNoz's ClickHouse StatefulSet stayed at 0 after Argo came back and needed scaling up by hand (3.9).
+- Home Assistant, zigbee2mqtt and mosquitto all have PVCs, so Zigbee lights and smart switches don't respond for the
+  whole window. An Inovelli switch's air-gap tab still cuts its load.
+
 The MS-A2 has two SODIMM slots, so this is a swap, not an addition. Keep the old sticks as a fallback.
 
 HexOS goes down, and with it every PVC and `/mnt/data/shared`. Control planes, DNS and non-PVC pods stay up. Plan for
@@ -379,9 +392,9 @@ next to it in `/data/.pre-outage` on the `restock-radar-data` volume, in case th
 
 ### 3.0 Beforehand
 
-- **Test the used SODIMMs** before they go anywhere near the NAS: memtest86+ from a USB stick, at least two full
-  passes. Ideally do this in another machine. Otherwise it's the first thing to do in step 3.6, which extends the
-  outage.
+- **Test the used SODIMMs** before they go anywhere near the NAS: memtest86+, at least two full passes. Ideally do this
+  in another machine. Otherwise it's the first thing to do in step 3.6, which extends the outage (Proxmox's GRUB menu has
+  a memtest entry; it needs Secure Boot off, see 3.6).
 - Check they match the MS-A2's supported type (DDR5 SODIMM, same speed class as the old ones).
 - Have ready: a USB stick with memtest86+, the KVM connected, a small screwdriver.
 - **The phase 1 Terraform change must already be merged and applied.** Until it lands, `terraform/proxmox` still
@@ -390,8 +403,10 @@ next to it in `/data/.pre-outage` on the `restock-radar-data` volume, in case th
   next restart of VM 101 would boot with the wrong size. Check before the window: `ssh proxmox "qm list"` shows no
   VM 100, and the `proxmox` plan on a PR is empty.
 - **Pause the Healthchecks.io check** (the dead-man's-switch; see "Dead-man's-switch" in
-  [`../argocd/README.md`](../argocd/README.md)) when you scale things down in 3.2. Alertmanager is a StatefulSet, so
-  it goes to zero with the rest and the pings stop; the check emails 10 to 20 minutes later. Resume it in 3.9.
+  [`../argocd/README.md`](../argocd/README.md)) in 3.2, **after** Alertmanager is down. Alertmanager is a StatefulSet,
+  so it goes to zero with the rest and the pings stop; the check emails 10 to 20 minutes later. Don't pause earlier:
+  any ping un-pauses a Healthchecks.io check, so pausing while Alertmanager still runs is undone within 5 minutes
+  (2026-12-04: paused before the scale-down, it re-armed and emailed). Resume it in 3.9.
 - **Put the carve-out script on the jump box and rehearse it.** The repo isn't checked out there, so copy the script
   over (the same way as `~/bin/etcd-snapshot-backup.sh`):
 
@@ -421,7 +436,7 @@ Take a ZFS snapshot via the scoped NAS account (`claude-ops` may snapshot but ne
 [`truenas-ops-access.md`](truenas-ops-access.md)). Find the datasets first:
 
 ```bash
-ssh truenas-ops 'sudo zfs list'
+ssh truenas-ops 'sudo zfs list -o name,used,avail'
 ```
 
 ```bash
@@ -448,8 +463,7 @@ ArgoCD's self-heal and the Prometheus and ClickHouse operators scale PVC workloa
 is simpler. Doing it properly prevents the silently read-only volumes entirely, but the order matters. Leave
 **External Secrets running**: restarting it bursts through the 1Password quota.
 
-Pause the Healthchecks.io check now (see 3.0). Then stop the controller first (confirm its name with
-`kubectl -n argocd get sts`):
+Stop the controller first (confirm its name with `kubectl -n argocd get sts`):
 
 ```bash
 kubectl -n argocd scale statefulset argocd-application-controller --replicas=0
@@ -469,6 +483,9 @@ namespaces (the same two are skipped; neither has a StatefulSet, and restock-rad
 ```bash
 for ns in $(kubectl get pvc -A --no-headers | awk '{print $1}' | sort -u | grep -vxE 'restock-radar|ntfy'); do kubectl -n "$ns" scale sts --all --replicas=0; kubectl -n "$ns" get cronjob -o name | xargs -r -I{} kubectl -n "$ns" patch {} -p '{"spec":{"suspend":true}}'; done
 ```
+
+**Now pause the Healthchecks.io check**, once Alertmanager is gone (`kubectl -n monitoring get pods | grep
+alertmanager` prints nothing). Not before: a ping un-pauses the check (see 3.0).
 
 Last, hand restock-radar and ntfy over to their stand-ins (Argo is already stopped, which the script requires). It
 restarts ntfy on the Studio first, then waits for restock-radar's next poll cycle to finish, which takes up to six
@@ -522,11 +539,11 @@ When it's back, confirm it booted the new version and is healthy before going on
 earlier, and it matters: a problem found now is a problem with the update alone.
 
 ```bash
-ssh truenas-ops 'cat /etc/version; uptime; sudo zfs list | head -5'
+ssh truenas-ops 'cat /etc/version; uptime; sudo zpool status -v | grep -E "state:|errors:"; sudo zfs list -o name,used,avail | head -5'
 ```
 
-The pool is online, the datasets are there, and the iSCSI and NFS services are running (HexOS UI, or `showmount -e
-truenas.lan` from rpi5-1). If it won't boot, TrueNAS should still have the previous boot environment (not tested on this
+The pool is online, the datasets are there, and the iSCSI and NFS services are running (HexOS UI, or from rpi5-1,
+which has no `showmount`: check that ports 3260 and 2049 on `truenas.lan` accept connections). If it won't boot, TrueNAS should still have the previous boot environment (not tested on this
 VM): pick it from the GRUB menu on the VM console (Proxmox UI) and carry on with the RAM swap on the old version. Then
 carry on to 3.5.
 
@@ -561,13 +578,22 @@ ssh proxmox "shutdown -h now"
 ### 3.6 Swap the RAM and set the BIOS (at the machine)
 
 - Unplug the power, swap the two SODIMMs, reassemble.
-- Boot to the BIOS. Confirm 64 GB is detected, then apply the UMA change from
-  [`HARDWARE.md`](../todo/HARDWARE.md) (AMD CBS, NBIO Common Options, GFX Configuration, UMA Frame Buffer Size, 512M or
-  the smallest option; do **not** disable the iGPU, the HDMI console is the break-glass).
-- If the sticks weren't tested elsewhere, boot memtest86+ now and let at least two passes finish.
+- Boot to the BIOS. Catching the Del key over the KVM is hard; once Proxmox is up, `ssh proxmox "systemctl reboot
+  --firmware-setup"` reboots straight into it, and Proxmox's GRUB menu has a **UEFI Firmware Settings** entry.
+- Confirm 64 GB is detected, then apply the UMA change from [`HARDWARE.md`](../todo/HARDWARE.md): **Advanced, AMD CBS,
+  NBIO Common Options, GFX Configuration, UMA Frame buffer Size**, which only shows while iGPU Configuration is
+  `UMA_SPECIFIED`. The choices are Auto and 1G to 16G (no 512M), and it was 2G; set **1G**. Do **not** disable the iGPU,
+  the HDMI console is the break-glass. The BIOS ignores the mouse over the KVM and the KVM delivers keys late, so
+  pause between key presses. F4 is Save & Exit.
+- If the sticks weren't tested elsewhere, run memtest86+ now and let at least two passes finish. Proxmox's GRUB menu has
+  its own **Memory test (memtest86+x64.efi)** entry, so the USB stick isn't needed; skip the "serial console" variant,
+  which prints nothing on the HDMI console. Neither it nor the USB build is signed for **Secure Boot**, which is on, so
+  it fails with "Bad shim signature": disable Secure Boot in the BIOS (Security, Secure Boot; leave the keys alone) for
+  the test, and **turn it back on** before booting Proxmox.
 - Boot Proxmox.
 
-Check the host sees the memory (expect roughly 62 to 63 GiB):
+Check the host sees the memory (expect roughly 61 to 62 GiB with the 1G UMA buffer; 2026-12-04 before the UMA change:
+61,977 MB):
 
 ```bash
 ssh proxmox "free -m"
@@ -599,23 +625,23 @@ Both VMs should still be stopped.
 
 ### 3.7 Give HexOS the memory and start it
 
-Staged Terraform changes don't apply to a stopped VM until the next start, and `hexos.tf` also has
-`reboot_after_update = false`. Set it live so the merge is a no-op for it:
+Sizes, decided 2026-12-04: HexOS **32 GiB**, `talos-worker-1` **24 GiB** (the same as `talos-worker-mbp`), leaving
+about 5.5 GiB of the host's ~61.5 GiB for Proxmox. The host runs only these two VMs until the NAS gets its own box.
+Terraform changes don't apply to a stopped VM until the next start, and both resources have
+`reboot_after_update = false`. Set both live while they're stopped, so the Terraform PR (3.10) is a no-op for them:
 
 ```bash
-ssh proxmox "qm set 102 --memory 24576 && qm start 102"
+ssh proxmox "qm set 101 --memory 24576 && qm set 102 --memory 32768 && qm start 102"
 ```
-
-Then merge the staged `hexos.tf` PR (3.10).
 
 ### 3.8 Verify HexOS is healthy before anything depends on it
 
 - Cold start: `ssh truenas-ops uptime` shows minutes, not days.
-- The pool is online and the datasets are there: `ssh truenas-ops 'sudo zfs list'`.
-- The VM sees 24 GiB: `ssh truenas-ops 'grep MemTotal /proc/meminfo'`.
+- The pool is online and the datasets are there: `ssh truenas-ops 'sudo zfs list -o name,used,avail'`.
+- The VM sees 32 GiB: `ssh truenas-ops 'grep MemTotal /proc/meminfo'`.
 - SCST's limits scaled with it: `ssh truenas-ops 'cat /sys/module/scst/parameters/scst_max_cmd_mem
-  /sys/module/scst/parameters/scst_max_dev_cmd_mem'` (expect about 6144 and 2458 MB).
-- The iSCSI and NFS services are running (HexOS UI, or `showmount -e truenas.lan` from rpi5-1).
+  /sys/module/scst/parameters/scst_max_dev_cmd_mem'` (expect about 8192 and 3277 MB).
+- The iSCSI and NFS services are running (HexOS UI, or from rpi5-1, which has no `showmount`: `for p in 3260 2049; do timeout 5 bash -c "</dev/tcp/truenas.lan/$p" && echo "$p open"; done`).
 - No error spam in `ssh truenas-ops 'sudo /usr/bin/cat /var/log/scst.log' | tail`.
 
 Turn start-on-boot back on for both VMs:
@@ -670,6 +696,10 @@ The volumes all reattach at once, and Prometheus and ClickHouse can take several
 - No `Failed` or `Pending` pods; every app Synced and Healthy; only `Watchdog` firing; silence removed.
 - Nothing left at zero replicas or suspended that shouldn't be:
   `kubectl get deploy,sts -A | grep ' 0/'` and `kubectl get cronjob -A | grep True`.
+- SigNoz's ClickHouse StatefulSet (`chi-signoz-clickhouse-cluster-0-0`) stays at 0: the ClickHouse operator owns it,
+  not Argo, and it only reconciles when the ClickHouseInstallation changes. SigNoz and its OTel collector wait on it in
+  their init containers. Scale it back by hand (needed on 2026-12-05):
+  `kubectl -n signoz scale sts chi-signoz-clickhouse-cluster-0-0 --replicas=1`.
 - No read-only volumes (should be none, since nothing was mounted, but it's cheap to check):
 
 ```bash
@@ -682,16 +712,12 @@ for n in 31 34 35 36; do echo "$n:"; talosctl -n 192.168.102.$n dmesg | grep -E 
 
 ### 3.10 Finish
 
-- `hexos.tf`: `dedicated = 24576` with a rewritten comment. The current one (lines 90 to 99) says the host has 32 GB and
-  fits no more than 10 GiB. Replace it with something like: "24 GiB, up from 10 GiB (the host went from 32 GB to
-  64 GB on <date>). SCST (the iSCSI target) sizes its command-memory limits at 25% of RAM, so 24 GiB gives about
-  6144 MB total and 2458 MB per device, against about 2.5 GB and 1 GB at 10 GiB. The earlier bump from 8 GiB
-  (2026-10-08) was for the 8 MiB-buffer allocation failures behind the Prometheus volume stalls; this adds margin.
-  The host has 64 GB: this VM, the 16 GiB worker, and about 22 GiB left for Proxmox and future VMs." Keep the "no
-  `floating`" note about ballooning. It's a no-op apply, since 3.7 already set the value live.
+- Terraform: `hexos.tf` `dedicated = 32768` and `talos-worker.tf` `dedicated = 24576`, with rewritten comments
+  (done on the `fix-nas-outage-standby-deadline` branch). It's a no-op apply, since 3.7 already set both values live;
+  check that the `proxmox` plan on the PR shows no changes.
 - `todo/HARDWARE.md`: delete the done UMA, RAM and Studio items. Add a completion note to `todo/DONE.md`.
 - `todo/DONE.md`: the retired "HexOS iSCSI target out of command memory" entry mentions "another RAM increase" only as
-  a fallback; note that SCST's limits are now the 24 GiB ones.
+  a fallback; note that SCST's limits are now the 32 GiB ones.
 - Update `docs/overview.md`, `docs/proxmox-os-updates.md` (the "29.1 GiB usable" arithmetic) and `talos/README.md`
   with what is true now.
 
@@ -702,7 +728,7 @@ for n in 31 34 35 36; do echo "$n:"; talosctl -n 192.168.102.$n dmesg | grep -E 
   `proxmox-boot-tool kernel pin <version>` if it needs to stay.
 - Abandoning the window partway: run the `--onboot 1` command from 3.8.
 - A bad stick: put the old pair back and boot; nothing else changed except the BIOS UMA setting, which is harmless.
-- HexOS won't start at 24 GiB: `qm set 102 --memory 10240` and start; the workers can stay as they are.
+- HexOS won't start at 32 GiB: `qm set 102 --memory 10240` and start; the worker can stay as it is.
 - A volume turned read-only after the restore: delete the affected pod, one at a time
   ([procedure](proxmox-os-updates.md#after-a-reboot-read-only-iscsi-volumes)).
 - The carve-out went wrong. `~/bin/nas-outage.sh status` shows what's running and how long ago restock-radar last
