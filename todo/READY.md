@@ -310,16 +310,3 @@ run with none (about 30Mi used together). Set requests under `altinity-clickhous
 [external-secrets#6941](https://github.com/external-secrets/external-secrets/issues/6941) are all open. Weigh forking
 against `manifests/eso-restarter/` covering it: no wedge since the current ESO pod started on 2026-11-25. Background is in
 [`FUTURE.md`](FUTURE.md) ("Follow up on the 1Password SDK stack-leak reports").
-
-## Recover `talos-worker-3` (fork v1.14.7-2 upgrade failed)
-
-On 2026-12-04, `talos-worker-3`'s upgrade to the fork's `v1.14.7-2` failed the same way `v1.14.7-1` did: it rebooted at
-18:57 UTC and never came back on the network. It's drained and `NotReady`, and only its DaemonSet pods are stuck
-(Pending). The control planes are still on v1.14.5 and weren't touched. This needs hands on the Pi:
-
-- Boot it from the Raspberry Pi OS SD card and follow the recovery steps in
-  [`../talos/README.md`](../talos/README.md#pi-5-fork-v1147-1-breaks-boot): GRUB `default` back to the v1.14.5 slot,
-  and the ESP's `*.dtb` and `overlays/` back to the `v1.14.5-1` set.
-- If a monitor is attached, note where the v1.14.7 kernel stops before reverting; the `-2` attempt captured no console
-  output. Add that to [yama6a/talos-raspberry-pi5#74](https://github.com/yama6a/talos-raspberry-pi5/issues/74).
-- Once it boots v1.14.5 and is `Ready`, uncordon it (`kubectl uncordon talos-worker-3`).
