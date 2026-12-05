@@ -684,7 +684,9 @@ stand-ins keep serving. Fix the cause (usually a volume that came back read-only
 [the procedure](proxmox-os-updates.md#after-a-reboot-read-only-iscsi-volumes)) and run it again.
 
 Then start the Argo controller. Its self-heal restores replicas, StatefulSets and CronJob `suspend` from git, so there's
-nothing to scale back by hand. Because the controller was off, refresh the root app first and confirm its revision is
+nothing to scale back by hand. (For CronJobs that only works because each manifest sets `suspend: false`
+explicitly: Argo never diffs or restores a field git leaves out. It didn't on 2026-12-04, and four CronJobs stayed
+suspended overnight.) Because the controller was off, refresh the root app first and confirm its revision is
 current before trusting the child apps (an out-of-date root once gave a false all-Synced).
 
 ```bash
