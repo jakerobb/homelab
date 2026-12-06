@@ -88,6 +88,12 @@ password, and the node only rejoins after that (see
   minutes to reattach after a reboot.
 - An external `curl` of an ingress or LoadBalancer IP works. Cilium has failed silently before while reporting
   Healthy.
+- Control planes: Prometheus scrapes the node's scheduler and controller-manager again. Run
+  `up{job=~"kube-scheduler|kube-controller-manager"}` in Prometheus; each control plane should have a series with value 1.
+  Prometheus's pod discovery can keep a rebooted node's new mirror pods at `phase=Failed`. It then drops those targets
+  without logging anything, and `KubeSchedulerDown`/`KubeControllerManagerDown` fire 15 minutes later. This happened after all three control
+  planes rebooted together on 2026-12-06. The fix is to restart Prometheus:
+  `kubectl -n monitoring delete pod prometheus-kube-prometheus-stack-prometheus-0`.
 - Expect brief pod churn. A `cilium-operator` standby replica may crash-loop once; delete the pod if it doesn't recover.
 
 ## Finish
