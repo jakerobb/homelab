@@ -28,7 +28,7 @@ each one is.
 
 | Chip | Sensor | What |
 |---|---|---|
-| `pci0000:00_0000:00:18_3` (k10temp) | `temp1` / `temp3` / `temp4` | CPU: Tctl, Tccd1, Tccd2. The Ryzen 8845HS throttles at 100 °C. |
+| `pci0000:00_0000:00:18_3` (k10temp) | `temp1` / `temp3` / `temp4` | CPU: Tctl, Tccd1, Tccd2. The Ryzen 9 8945HX throttles at 100 °C. |
 | `nvme_nvme0` | `temp1` / `temp3` | Boot NVMe: Composite, Sensor 2. The drive reports 74.85 °C as its warning limit and 79.85 °C as critical. |
 | `i2c_2_2_0050`, `i2c_2_2_0051` (spd5118) | `temp1` | The two DDR5 SODIMMs. Critical at 85 °C. Their 55 °C "max" is only the default alarm setting. |
 | `0000:00:08_1_0000:01:00_0` (amdgpu) | `temp1` | The Radeon iGPU (edge) |

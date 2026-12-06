@@ -118,9 +118,9 @@ simple spring-clips. The back can be removed as well, but this requires a #2 Phi
       is to run strips along every edge inside the rack.
 - For lack a better location, sitting on top of the Pro HD switch, behind the CGFiber, with its vents pointed directly 
   at the top exhaust fan:
-    - **MinisForum MS-A2** (`192.168.102.21`) — AMD Ryzen 8845HS, 32GB RAM, 1TB primary/boot NVMe, plus a 2TB and 4TB
-      NVMe passed through to the HexOS VM (see [`docs/hexos-install.md`](docs/hexos-install.md)). Runs Proxmox VE,
-      hosting the Talos worker VMs and the HexOS VM.
+    - **MinisForum MS-A2** (`192.168.102.21`) — AMD Ryzen 9 8945HX (16C/32T, Radeon 610M iGPU), 64GB RAM, 1TB
+      primary/boot NVMe, plus a 2TB and 4TB NVMe passed through to the HexOS VM (see
+      [`docs/hexos-install.md`](docs/hexos-install.md)). Runs Proxmox VE, hosting the Talos worker VM and the HexOS VM.
 - **Noctua 120mm fans** — one each in the top and bottom of the rack
 - I do not use cage nuts. Everything in the rack is either mounted with Patchbox's /dev/mount (1U items only) or
   RackStuds (all other items). I like /dev/mount better, but they are physically incompatible with non-1U items unless
