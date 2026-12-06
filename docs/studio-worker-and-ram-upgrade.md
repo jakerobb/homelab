@@ -5,7 +5,7 @@ One runbook for three connected changes, in three phases so that only the last o
 | Phase | When | Outage? | What |
 |---|---|---|---|
 | 1 | Now | No | Collapse the two MS-A2 workers into one (16 GiB, 8 cores); stage the Studio's config |
-| 2 | Studio arrives | No | Add `talos-worker-studio` as a QEMU VM on the Mac Studio (done 2026-11-06); soak; later retire `talos-worker-mbp` |
+| 2 | Studio arrives | No | Add `talos-worker-studio` as a QEMU VM on the Mac Studio (done 2026-11-06); soak |
 | 3 | RAM in hand | **Yes, HexOS and every volume** | Swap the MS-A2's SODIMMs to 64 GB, give HexOS 32 GiB and `talos-worker-1` 24 GiB, restart (done 2026-12-04) |
 
 ## Why these numbers
@@ -268,7 +268,10 @@ Do this before the VM, on the Studio:
 
 ### 2.4 Soak, then retire `talos-worker-mbp`
 
-Run the cluster as is for a week or two. Nothing moves to the Studio on its own; the descheduler rebalances over
+**Deferred (2026-12-05):** mbp stays for now. Two nodes more than the cluster strictly needs means an outage and planned
+maintenance can happen at the same time. The steps below are kept for when it does retire.
+
+Run the cluster as is for at least a week or two. Nothing moves to the Studio on its own; the descheduler rebalances over
 time, or drain a heavy workload to it deliberately. Consider steering Prometheus and ClickHouse there with
 `nodeAffinity`.
 

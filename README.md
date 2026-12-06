@@ -31,9 +31,9 @@ only). New here? Start with [How it fits together](docs/overview.md), [Getting a
           Connected via 1GbE to the Living Room AV Switch (USW-Flex); uses GRE tunneling to form a virtual WAN link to
           the CGFiber.
     - **Servers**
-        - `rpi5-1` - .2 on the Server VLAN. Raspberry Pi 5 4GB. Docker Compose host and Jump box for Talos, Terraform, and
-          Kubectl. Also has a USB connection to the CyberPower UPS. Security updates apply automatically; see
-          [`docs/rpi5-1-os-updates.md`](docs/rpi5-1-os-updates.md).
+        - `rpi5-1` - .2 on the Server VLAN. Raspberry Pi 5 4GB with a 1TB NVMe SSD. Docker Compose host and Jump box
+          for Talos, Terraform, and Kubectl. Also has a USB connection to the CyberPower UPS. Security updates apply
+          automatically; see [`docs/rpi5-1-os-updates.md`](docs/rpi5-1-os-updates.md).
         - `talos-worker-3` - `.35`. Raspberry Pi 5 16GB with a 256GB NVMe SSD; a Talos worker. It was rpi5-1 until the
           jump box swap.
         - 3-node Talos control plane (`.11`-`.13`, Raspberry Pi 5 4GB with PoE+NVMe HATs and 256G NVMe storage)
@@ -41,8 +41,12 @@ only). New here? Start with [How it fits together](docs/overview.md), [Getting a
         - MinisForum MS-A2 (`.21`) running Proxmox VE, hosting:
             - a Talos worker VM — `talos-worker-1` (`.31`)
             - TrueNAS / HexOS (`.33`)
-        - MacBook Pro (see "On top of the rack" below), running a third Talos worker VM — `talos-worker-mbp` (`.34`) — 
+        - MacBook Pro (see "On top of the rack" below), running a Talos worker VM — `talos-worker-mbp` (`.34`) —
           under UTM. The Mac host itself is `.9`; SSH in to the Mac as `jakerobb@192.168.102.9` (key auth).
+        - Mac Studio (`.22`; M5 Ultra, 96GB, 2TB; see "Office" below), an interactive workstation that also runs a
+          Talos worker VM —
+          `talos-worker-studio` (`.36`; 16 vCPUs, 40 GiB) — under QEMU/HVF as a root LaunchDaemon. See
+          [`talos/README.md`](talos/README.md#additional-worker-talos-worker-studio-added-2026-11-06).
 - **Kubernetes cluster:** Talos + Kubernetes (see [`talos/README.md`](talos/README.md#current-state) for current
   versions), Cilium CNI with `kubeProxyReplacement`, full eBPF host routing, and L2 announcements for LoadBalancer IPs
   (`192.168.102.128/26`). Details and gotchas live in [`talos/README.md`](talos/README.md).
@@ -132,9 +136,11 @@ simple spring-clips. The back can be removed as well, but this requires a #2 Phi
 
 ### On top of the rack
 
-- **2018 MacBook Pro 15" / 32GB / 500GB** — connected via a **Plugable TBT3-UDV dock** to the network and to the Comet
-  X. Runs a Talos worker VM under UTM, `talos-worker-mbp` (`192.168.102.34`) — a deliberately temporary stopgap until
-  the Mac Studio (see `todo/HARDWARE.md`) arrives and takes over worker duty. See
+- **2018 MacBook Pro 15" / 6-core i7 / 32GB / 512GB** (about 400GB for macOS; the rest is a Boot Camp partition) —
+  connected via a **Plugable TBT3-UDV dock** to the network and to the Comet X. Runs a Talos worker VM under UTM,
+  `talos-worker-mbp` (`192.168.102.34`). It was meant as a stopgap until the Mac Studio's worker joined, but it's
+  staying for now: two nodes more than the cluster strictly needs means an outage and planned maintenance can
+  happen at the same time. See
   [`docs/utm-talos-worker.md`](docs/utm-talos-worker.md) for the runbook and
   [`talos/README.md`](talos/README.md#additional-worker-talos-worker-mbp-added-2026-09-22) for the decision writeup.
   A native Telegraf agent on the physical host itself (outside the VM) ships CPU die temp, thermal throttling, fan
@@ -155,6 +161,8 @@ simple spring-clips. The back can be removed as well, but this requires a #2 Phi
 - **UniFi Pro XG 8 PoE** — on a tray mounted to the underside of the desk, connected to the Pro HD 24 PoE via OS2 fiber. 
   Downstream:
     - Office AP (UniFi U7 Pro XGS) - mounted to the underside of the desk.
+    - **Mac Studio** (M5 Ultra, 96GB, 2TB) - on the desk, 10GbE, Server VLAN (`192.168.102.22`). An interactive
+      workstation that also runs the `talos-worker-studio` VM (see "Servers" above).
     - Living Room AP (UniFi U7 Pro XGS) - mounted on the left inside of the built-in cupboard under the TV.
     - HP Color LaserJet Pro M454dw
     - Living Room AV switch (UniFi USW-Flex) -- in the Living Room AV cupboard below the TV.
