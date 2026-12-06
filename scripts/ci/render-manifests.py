@@ -18,16 +18,22 @@ kubeconform (see .github/workflows/lint.yml).
 
 Rendering failures (chart not found, bad values that break a template, a path
 that doesn't exist) are errors in their own right, not just kubeconform input.
+A command that fails with what looks like a network error (a 429/5xx from a
+chart download, a timeout, a reset) is retried a couple of times first, so a
+flaky GitHub release asset doesn't fail the check and stall a Renovate
+auto-merge; anything else fails on the first try.
 
 Usage: scripts/ci/render-manifests.py OUT_DIR
 Needs: helm, kubectl (for kustomize), git, PyYAML.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import yaml
@@ -57,12 +63,37 @@ def error(msg: str) -> None:
     print(f"::error::{msg}", flush=True)
 
 
+# Network failures worth another try: a 429/5xx from a chart repo, registry or
+# GitHub release download (helm's "failed to fetch <url> : 502 Bad Gateway",
+# git's "The requested URL returned error: 503"), plus timeouts, resets and
+# DNS hiccups. Deliberately not "failed to fetch" on its own: a 404 for a chart
+# version that doesn't exist is a real error and must fail on the first try.
+TRANSIENT = re.compile(
+    r"(returned error|status code):? (429|5\d\d)\b"
+    r"|Too Many Requests|Internal Server Error|Bad Gateway|Service Unavailable|Gateway Time-?out"
+    r"|i/o timeout|TLS handshake timeout|context deadline exceeded|timed out"
+    r"|connection reset|connection refused|unexpected EOF|early EOF|RPC failed"
+    r"|no such host|Could not resolve host|Temporary failure in name resolution",
+    re.IGNORECASE,
+)
+ATTEMPTS = 3
+BACKOFF_SECONDS = 5  # doubles after each failed attempt: 5s, then 10s
+
+
 def run(cmd: list[str], **kw) -> str | None:
-    p = subprocess.run(cmd, capture_output=True, text=True, **kw)
-    if p.returncode != 0:
-        error(f"`{' '.join(cmd)}` failed:\n{p.stderr.strip()}")
-        return None
-    return p.stdout
+    for attempt in range(1, ATTEMPTS + 1):
+        p = subprocess.run(cmd, capture_output=True, text=True, **kw)
+        if p.returncode == 0:
+            return p.stdout
+        stderr = p.stderr.strip()
+        if attempt == ATTEMPTS or not TRANSIENT.search(stderr):
+            break
+        delay = BACKOFF_SECONDS * 2 ** (attempt - 1)
+        print(f"::warning::`{cmd[0]} {cmd[1]}` hit a network error (attempt {attempt}/{ATTEMPTS}), "
+              f"retrying in {delay}s:\n{stderr}", flush=True)
+        time.sleep(delay)
+    error(f"`{' '.join(cmd)}` failed:\n{stderr}")
+    return None
 
 
 def git_files(*prefixes: str) -> list[Path]:
