@@ -1172,6 +1172,10 @@ observability; its persistent storage is entirely on `hexos-iscsi`
 specifically so this node stays disposable — retiring it later is just
 cordon/drain, no data migration.
 
+**Update (2026-12-05): not retiring it yet.** `talos-worker-studio` joined
+alongside it rather than replacing it. Two nodes more than the cluster strictly
+needs means an outage and planned maintenance can happen at the same time.
+
 **Deliberate exception to the "naming decoupled from hardware" rule** (see
 "MS-A2 workers: decided values" above): named `talos-worker-mbp`, not
 `talos-worker-3`. That rule exists so a worker's name doesn't imply which box
@@ -1258,8 +1262,9 @@ hardware (the Proxmox workers) isn't affected, only UTM/QEMU VMs are.
 
 ## Additional worker: talos-worker-studio (added 2026-11-06)
 
-Talos in a QEMU/HVF VM on the Mac Studio (M5 Ultra, 96GB), the replacement for `talos-worker-mbp`. Named for its host
-rather than the decoupled `talos-worker-N` scheme, as `-mbp` is. The runbook, with the reasoning, is
+Talos in a QEMU/HVF VM on the Mac Studio (M5 Ultra, 96GB). Planned as the replacement for `talos-worker-mbp`, it now
+runs alongside it (see that section's 2026-12-05 update). Named for its host rather than the decoupled `talos-worker-N`
+scheme, as `-mbp` is. The runbook, with the reasoning, is
 [`../docs/studio-worker-and-ram-upgrade.md`](../docs/studio-worker-and-ram-upgrade.md) (Phase 2); the VM's files are in
 [`../scripts/studio-worker/`](../scripts/studio-worker/).
 

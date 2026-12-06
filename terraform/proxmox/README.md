@@ -45,12 +45,12 @@ terraform plan   # not ./tf.sh, since the wrapper would override this with the s
 
 - `talos-worker-1` (`talos-worker.tf` + `images.tf`, `for_each` over
   `local.talos_workers`) — q35, UEFI (OVMF), virtio-net, virtio-scsi, memory
-  ballooning disabled, 8 vCPU / 16GB RAM, boots the stock (non-rpi5) Talos
-  v1.11.5 qcow2 imported via Image Factory. One worker on this host, since the
-  other workers are on other machines (the Pi, the MacBook Pro, and the planned
-  Mac Studio) — see [`../../docs/studio-worker-and-ram-upgrade.md`](../../docs/studio-worker-and-ram-upgrade.md)
-  for why, and `../../talos/README.md` for the version/installer-image gotcha.
-- `hexos` VM (`hexos.tf`) — q35, UEFI (OVMF), 6 vCPU / 10GB RAM (ballooning
+  ballooning disabled, 8 vCPU / 24GB RAM, boots the stock (non-rpi5) Talos
+  v1.11.5 qcow2 imported via Image Factory (it has since been upgraded in place).
+  One worker on this host, since the other workers are on other machines (the
+  Pi, the MacBook Pro, and the Mac Studio) — see
+- `../../talos/README.md` for the version/installer-image gotcha.
+- `hexos` VM (`hexos.tf`) — q35, UEFI (OVMF), 6 vCPU / 32GB RAM (ballooning
   disabled — ZFS ARC wants stable RAM), boots from the TrueNAS SCALE-based
   HexOS ISO (`hexos_iso` resource, downloaded directly by Proxmox) on first
   apply. `hostpci0`/`hostpci1` pass through the P3 Plus and T500 individually
