@@ -204,12 +204,13 @@ spec:
             failureThreshold: 5
           resources:
             # Upstream: ~1.6 GB idle with CLIP ViT-L/14 fp32, ~2.3 GB after the first Find
-            # Anything text query. Measure and revisit after it has run for a while.
+            # Anything text query. Measured 3.2 GiB after a few days with captions and search
+            # only; faces, LPR, Whisper and GFPGAN (~1 GiB more while loaded) pushed it to 6Gi.
             requests:
               cpu: 250m
-              memory: 2Gi
+              memory: 3Gi
             limits:
-              memory: 4Gi
+              memory: 6Gi
           volumeMounts:
             - mountPath: /state
               name: state
