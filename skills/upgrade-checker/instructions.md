@@ -33,6 +33,14 @@ Evaluate the stack and look for issues. Pick the single most-concerning issue (a
     IDX=$(( $(date +%j) % SHARDS ))
     sed -n "$(( IDX*SHARD + 1 )),$(( IDX*SHARD + SHARD ))p" /tmp/pods.txt
     ```
+  - **Known noise: don't report these.** Each one is understood and tracked elsewhere, and its entry goes once the fix
+    lands. A known message is still worth reporting if it changes shape: a new rate far above the one given, or alongside
+    real failures.
+    - `kube-controller-manager`: `error syncing CronJobController <ns>/<name>, requeuing: Operation cannot be fulfilled on
+      cronjobs.batch ... the object has been modified`, a few seconds after CronJob runs finish (about 80 a day, nearly
+      all `eso-restarter`). It's a harmless stale-cache race in the upstream CronJob controller, and the retry succeeds.
+      Tracked in todo/FUTURE.md ("Upstream fix for CronJob "object has been modified" log noise"), where the upstream PR
+      is checked. Whether CronJobs actually succeed is the separate CronJob/Job runs check above.
 - **Compose stack on rpi5-1** (what's left: `nut-upsd`, `unbound`, `telegraf`, `vector`). `restart: unless-stopped` hides flapping behind an "Up" status, so check `docker inspect -f '{{.Name}} {{.RestartCount}} {{.State.StartedAt}}'` for restarts or recent start times, then skim the logs of anything suspicious. `nut-upsd` is the UPS feed the cluster's `nut-exporter` reads, so if it dies the UPS data vanishes silently. `vector` carries syslog and Talos kernel logs to SigNoz, so confirm recent logs are actually arriving there. Don't judge it by `docker logs vector`: it logs only its startup banner and errors, so an empty or tiny log is normal. Ask SigNoz's ClickHouse instead (Vector tags its rows with a `source_type` resource attribute):
   ```bash
   ssh jakerobb@rpi5-1.lan 'kubectl -n signoz exec -i chi-signoz-clickhouse-cluster-0-0-0 -c clickhouse -- clickhouse-client --multiquery' <<'SQL'
