@@ -2907,9 +2907,9 @@ vision LLM). It's a trial. Deployed as [`apps/keystone/`](apps/keystone/applicat
 - **Bare manifests.** Upstream ships only a Docker Compose file (and an Unraid template), no chart. Its two services
   (`keystone` and `keystone-postgres`, both `network_mode: host`) become one pod, with PostgreSQL as a native sidecar
   whose startupProbe stands in for Compose's `depends_on: service_healthy`. Images are upstream's multi-arch GHCR
-  builds, pinned by tag and digest: currently commit `f886e1b` (after 0.1.2; see the image comment in
-  `deployment.yaml`). Renovate can't compare `sha-*` tags, so move both images back to a version tag by hand once a
-  release includes it.
+  builds, pinned by version tag and digest, which Renovate updates together (the `keystone` group in
+  `renovate.json`). From 2026-12-03 to 2026-12-08 both ran a commit build, `sha-f886e1b`, for the Security VLAN
+  discovery fix (seeARMS/keystone#47), which Renovate couldn't track.
 - **On the Security VLAN, through Multus.** Protect finds an AI Key to adopt with Ubiquiti's UDP 10001 discovery, a
   broadcast that only works on its own L2 network, then connects to it on 8080 (adoption) and 5432 (the Find Anything
   database), and Keystone dials Protect on 7442-7444. The pod's default network is the normal pod network (Gateway,
