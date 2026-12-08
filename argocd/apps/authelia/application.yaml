@@ -28,6 +28,12 @@ spec:
     targetRevision: "0.11.23"
     helm:
       releaseName: authelia
+      # The chart's values.schema.json $refs https://charts.authelia.com/definitions.json,
+      # and helm >= 4.3.3 / 3.22.2 refuses external schema $refs outright
+      # (GHSA-93vf-7wpc-3qjq), so schema validation can't pass. Skipping it is
+      # the only workaround; see "Schema validation" in argocd/README.md.
+      # scripts/ci/render-manifests.py honours this too.
+      skipSchemaValidation: true
       valuesObject:
         # Authelia never calls the Kubernetes API, but the chart has no setting
         # for the service account token, so Radar is silenced instead. Applies
