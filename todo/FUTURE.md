@@ -143,7 +143,14 @@ was recovered both times and is back on v1.14.5. The three control planes stay o
 v1.14.7. The 2026-12-04 diagnosis is in
 [`../talos/README.md`](../talos/README.md#pi-5-fork-v1147-1-breaks-boot): the v1.14.7 kernel resets right after the
 upstream `rp1_pci` driver (`CONFIG_MISC_RP1`) enables RP1, and the fork builds that driver in, but Raspberry Pi's own
-`bcm2712_defconfig` doesn't. Our findings haven't been posted to #74 yet; that's Jake's call.
+`bcm2712_defconfig` doesn't.
+
+**Status as of 2026-12-08:** the findings are posted on #74 (2026-12-07). The comment covers the boot trace, the
+kernel config, `bc01e7408d8a` ("misc: rp1: clear chained IRQ handlers on teardown") as the leading suspect, and why
+the NVMe also disappears: the new `pcie1_3v3` regulator is switched by an RP1 GPIO. It also gives the recovery steps,
+suggests building with `CONFIG_MISC_RP1` off, and offers to test such a build. One other user (freddag, 2026-12-04)
+reports that a clean NVMe install on a Pi 5 fails the same way. The maintainer hasn't replied, the issue is still
+open with no labels, and `v1.14.7-2` is still the fork's latest release.
 
 **To check:** `gh issue view 74 -R yama6a/talos-raspberry-pi5 --comments` and
 `gh release list -R yama6a/talos-raspberry-pi5 --limit 5`. A rebuild alone isn't enough (`-2` was one, and failed): wait
