@@ -199,6 +199,18 @@ time; those get added to Authelia's `access_control` as they land, not now.
 - **Exposure:** `HTTPRoute` on `homelab-gateway` (auto-created by the
   Authelia chart's `ingress.gatewayAPI` option), hostname
   `auth.jakerobb.org`.
+- **Schema validation (skipped since 2026-12-07):** the chart's
+  `values.schema.json` `$ref`s `https://charts.authelia.com/definitions.json`.
+  Helm 4.3.3 / 3.22.2 deny external schema `$ref`s unconditionally
+  ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)),
+  with no opt-in, so the Application sets `helm.skipSchemaValidation: true`
+  and the lint's `render-manifests.py` passes `--skip-schema-validation` for
+  any Application that does. Pinning helm back to 4.3.2 was rejected: 4.3.3
+  is a security release with six other fixes. What's lost: typos or wrong
+  types in Authelia's `valuesObject` are no longer caught at render time;
+  kubeconform still checks the rendered manifests, and Authelia validates
+  its own config at startup. Drop the flag once the chart inlines its
+  definitions (0.11.23 still `$ref`s them).
 - **Bootstrap ordering:** `local-path-provisioner` is sync-wave `0`
   (alongside `cert-manager`); `authelia` is wave `1`, so it's created after
   both. It doesn't wait for them to be healthy; retries cover that (see
@@ -2974,6 +2986,38 @@ vision LLM). It's a trial. Deployed as [`apps/keystone/`](apps/keystone/applicat
 3. The Security VLAN plumbing and Multus, in order. See [Multus](#multus-added-2026-12-03) below.
 4. In UniFi Protect → UniFi Devices, adopt the discovered AI Key (factory credentials `ubnt` / `ubnt`; Protect rotates
    them). Then enable AI features under Protect → Settings → Intelligence. Find Anything needs Protect 7.3+.
+
+## math-facts (new, deployed 2026-12-07)
+
+A timed math facts flash card game for the kids, from
+[math-facts](https://github.com/jakerobb/math-facts). Deployed as
+[`apps/math-facts/`](apps/math-facts/application.yaml) →
+[`manifests/math-facts/`](../manifests/math-facts/), at
+`https://mathfacts.jakerobb.org` (no hyphen in the hostname; the app,
+namespace and image are `math-facts`).
+
+- **Static files, no backend.** The image is the built site in
+  nginx-unprivileged (uid 101, port 8080, `/healthz` answered by nginx). The
+  game keeps settings and best scores in the browser's `localStorage`, so
+  there's no PVC and nothing to back up: a different browser or device starts
+  its records over. Stateless, so `RollingUpdate`; `/tmp` is an emptyDir
+  because the root filesystem is read-only and nginx writes its pid and temp
+  files there.
+- **Bare manifests**, like searxng: it's our own image, there's no chart.
+- **Auth:** Authelia forward-auth (`two_factor`), the same pattern as
+  restock-radar and Glance: an HTTPRoute with the `ExternalAuth` filter, a rule
+  in Authelia's `access_control`, and this namespace in the `authelia`
+  ReferenceGrant. The app has no login of its own. Whoever plays needs an
+  Authelia account.
+- **NetworkPolicy:** the Gateway in on 8080 and nothing out, not even DNS.
+- **Updates:** the app repo's `docker-publish.yml` pushes
+  `jakerobb/math-facts:<UTC timestamp>` on merge and dispatches
+  `renovate-on-publish.yml` here; the image bump PR auto-merges under the
+  tier 1 rule for `jakerobb/*` images, like the other apps. The repo is in the
+  Renovate CronJob's list, so its own dependencies are kept current too.
+- **Monitoring:** the hostname is in the blackbox `gateway-routes` probe. No
+  ServiceMonitor: nginx exports no metrics, and there's nothing app-level to
+  watch.
 
 ## Multus (added 2026-12-03)
 

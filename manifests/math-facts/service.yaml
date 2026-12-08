@@ -1,0 +1,15 @@
+# Reached through httproute.yaml, which puts Authelia in front.
+apiVersion: v1
+kind: Service
+metadata:
+  name: math-facts
+  namespace: math-facts
+  labels:
+    app.kubernetes.io/name: math-facts
+spec:
+  selector:
+    app.kubernetes.io/name: math-facts
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
