@@ -177,7 +177,9 @@ enough — see the Pi5 EFI firmware saga in
 [`talos/README.md`](../talos/README.md) — that it's worth reconfirming
 rather than assuming). A backup that's never restored isn't really a
 backup — this drill is what turns "we have snapshots" into "we know they
-work." Next one due **~2026-12-21**.
+work." The quarterly drill runs automatically on the first Saturday of March, June,
+September and December (a scheduled Claude task on the Mac Studio); its instructions are
+[`../skills/etcd-restore-drill/instructions.md`](../skills/etcd-restore-drill/instructions.md).
 
 ## Deploying the script + cron job (on rpi5-1)
 

@@ -471,7 +471,8 @@ shell). See [`../docs/proxmox-config-backup.md`](../docs/proxmox-config-backup.m
 retention) and synced to a dedicated, scoped-key B2 bucket (added 2026-09-21). Restore procedure confirmed working
 2026-09-21 with a full live drill against production — see
 [`../docs/etcd-backup.md`](../docs/etcd-backup.md#restore) for the runbook, timeline, and quorum-safety mechanics.
-Ongoing: a quarterly restore drill runs automatically (scheduled Claude task), next due ~2026-12-21.
+Ongoing: a quarterly restore drill runs automatically (scheduled Claude task, first Saturday of Mar/Jun/Sep/Dec) — see
+[`../skills/etcd-restore-drill/instructions.md`](../skills/etcd-restore-drill/instructions.md).
 
 ## HexOS storage
 
