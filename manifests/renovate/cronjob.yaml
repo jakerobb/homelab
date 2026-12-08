@@ -101,6 +101,9 @@ spec:
                 - jakerobb/nut-relay
                 - jakerobb/truenas-exporter
                 - jakerobb/modbus-eth-controller
+                # The static site deployed from manifests/math-facts/: its npm
+                # dependencies, Actions pins and Dockerfile base images.
+                - jakerobb/math-facts
               env:
                 - name: RENOVATE_PLATFORM
                   value: github
