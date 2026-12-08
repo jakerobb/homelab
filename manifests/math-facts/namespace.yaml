@@ -1,0 +1,10 @@
+# Explicit Namespace, same as restock-radar/namespace.yaml. The pod runs
+# non-root with a read-only root filesystem, all capabilities dropped, the
+# default seccomp profile and only an emptyDir volume, so it meets the
+# `restricted` Pod Security Standard, and this namespace enforces it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: math-facts
+  labels:
+    pod-security.kubernetes.io/enforce: restricted

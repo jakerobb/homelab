@@ -151,6 +151,10 @@ def helm_template(app: str, src: dict, namespace: str, refs: dict, tmp: Path, ca
     # keys). CRDs a chart renders from templates/ still come through, and are
     # skipped the same way.
     cmd += ["--namespace", namespace, "--kube-version", KUBE_VERSION]
+    # Mirror the Application's own opt-out, as ArgoCD does (Authelia's chart
+    # schema $refs an external URL, which helm >= 4.3.3 refuses to load).
+    if helm.get("skipSchemaValidation"):
+        cmd.append("--skip-schema-validation")
     for api in API_VERSIONS:
         cmd += ["--api-versions", api]
 
