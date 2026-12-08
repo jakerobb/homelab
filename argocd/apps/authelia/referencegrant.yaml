@@ -15,7 +15,8 @@
 # manifests/modbus-controller/httproute.yaml the tenth,
 # manifests/zwave-js-ui/httproute.yaml the eleventh,
 # manifests/zigbee2mqtt/httproute.yaml the twelfth,
-# manifests/keystone/httproute.yaml a later one. Add
+# manifests/keystone/httproute.yaml and manifests/math-facts/httproute.yaml
+# later ones. Add
 # another entry
 # here (not a second ReferenceGrant) as more apps adopt the ExternalAuth
 # pattern from todo/DONE.md's "Gateway API forward-auth" list.
@@ -71,6 +72,9 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: keystone
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: math-facts
   to:
     - group: ""
       kind: Service
