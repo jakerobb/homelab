@@ -199,6 +199,18 @@ time; those get added to Authelia's `access_control` as they land, not now.
 - **Exposure:** `HTTPRoute` on `homelab-gateway` (auto-created by the
   Authelia chart's `ingress.gatewayAPI` option), hostname
   `auth.jakerobb.org`.
+- **Schema validation (skipped since 2026-12-07):** the chart's
+  `values.schema.json` `$ref`s `https://charts.authelia.com/definitions.json`.
+  Helm 4.3.3 / 3.22.2 deny external schema `$ref`s unconditionally
+  ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)),
+  with no opt-in, so the Application sets `helm.skipSchemaValidation: true`
+  and the lint's `render-manifests.py` passes `--skip-schema-validation` for
+  any Application that does. Pinning helm back to 4.3.2 was rejected: 4.3.3
+  is a security release with six other fixes. What's lost: typos or wrong
+  types in Authelia's `valuesObject` are no longer caught at render time;
+  kubeconform still checks the rendered manifests, and Authelia validates
+  its own config at startup. Drop the flag once the chart inlines its
+  definitions (0.11.23 still `$ref`s them).
 - **Bootstrap ordering:** `local-path-provisioner` is sync-wave `0`
   (alongside `cert-manager`); `authelia` is wave `1`, so it's created after
   both. It doesn't wait for them to be healthy; retries cover that (see
