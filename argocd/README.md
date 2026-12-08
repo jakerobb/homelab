@@ -2949,6 +2949,11 @@ vision LLM). It's a trial. Deployed as [`apps/keystone/`](apps/keystone/applicat
   `keep_alive: 30m` mostly hides, well inside Keystone's 75s `timeout_seconds`. To go back, set `model:` in
   `configmap.yaml` and restart the Deployment. Scene context could go in `vision.custom_prompt`, but it *replaces*
   upstream's whole system prompt rather than appending, so it's unused for now.
+- **Faces, license plates, speech-to-text and face enhancement are on** (since 2026-12-07), all on the pod's CPU:
+  SCRFD + ArcFace (`faces`), YOLOX-S + fast-plate-ocr (`lpr`, the US-trained detector), Whisper base int8 (`stt`)
+  and GFPGAN v1.4 (`enhance`, unloaded after 5 idle minutes). Models download into `keystone-state` on first use.
+  Memory limit went from 4Gi to 6Gi for them. Each also has to be switched on in Protect, under Settings →
+  Intelligence or the camera's Legacy Camera Enhancement.
 - **Storage.** Two `hexos-iscsi` PVCs: `keystone-state` (10Gi: device identity, pinned Protect certs, rotated
   credentials, `activity.sqlite3`, ~1.6 GB of models) and `keystone-pgdata` (5Gi). No backup CronJob yet: losing state
   means re-adopting, and Protect can rebuild the embeddings with retroactive processing. Add one if it graduates

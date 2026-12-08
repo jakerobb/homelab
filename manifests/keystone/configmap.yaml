@@ -62,3 +62,30 @@ data:
       # the keystone.jakerobb.org route is behind Authelia.
       bind_host: 0.0.0.0
       port: 8088
+
+    # Protect's other AI Key features. All run on the pod's CPU from models Keystone downloads
+    # into /state/models on first use (SHA-256 verified). Each also needs turning on in
+    # Protect (Settings -> Intelligence / Legacy Camera Enhancement) once Keystone
+    # advertises it.
+    faces:
+      enabled: true
+      # Protect's own Face Recognition (Known Faces), as well as names in captions.
+      native_protect: true
+
+    lpr:
+      enabled: true
+      native_protect: true
+      # US-trained plate detector (36 MB): more accurate here than the generic yolox_tiny.
+      detector: yolox_s
+
+    stt:
+      enabled: true
+      # Local Whisper base, int8 (~77 MB, ~0.3 GiB RAM).
+      backend: onnx
+      model: whisper-base
+      quantization: int8
+
+    enhance:
+      # Protect's Face Image Enhancement: GFPGAN v1.4 (~340 MB), unloaded after 5 idle minutes.
+      enabled: true
+      backend: gfpgan
