@@ -1,0 +1,47 @@
+# math-facts at mathfacts.jakerobb.org. Gated by Authelia forward-auth, same
+# pattern as restock-radar/httproute.yaml: the app has no login of its own,
+# and external-dns publishes a real public DNS record for the host.
+#
+# Needs this namespace's entry in argocd/apps/authelia/referencegrant.yaml and
+# the access_control rule for mathfacts.jakerobb.org in
+# argocd/apps/authelia/application.yaml.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: math-facts
+  namespace: math-facts
+spec:
+  parentRefs:
+    - name: homelab-gateway
+      namespace: gateway-system
+  hostnames:
+    - mathfacts.jakerobb.org
+  rules:
+    - filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              group: ""
+              kind: Service
+              name: authelia
+              namespace: authelia
+              port: 80
+            http:
+              path: /api/authz/ext-authz/
+              allowedHeaders:
+                - authorization
+                - proxy-authorization
+                - cookie
+                - accept
+                - host
+                - x-forwarded-proto
+                - x-forwarded-for
+              allowedResponseHeaders:
+                - remote-user
+                - remote-groups
+                - remote-name
+                - remote-email
+      backendRefs:
+        - name: math-facts
+          port: 8080

@@ -1,0 +1,75 @@
+# math-facts (github.com/jakerobb/math-facts): a timed math facts flash card
+# game for the kids. Static files served by nginx-unprivileged; there's no
+# backend, and everything the game remembers (settings, best scores) is in the
+# browser's localStorage. So it's stateless: RollingUpdate, no PVC.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: math-facts
+  namespace: math-facts
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  # nginx serving static files starts in about a second; 60s covers a cold
+  # image pull, same as searxng's.
+  progressDeadlineSeconds: 60
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: math-facts
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: math-facts
+    spec:
+      automountServiceAccountToken: false
+      # 101:101 is nginx-unprivileged's own nginx user.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: math-facts
+          # Pinned by digest as well as tag, same as restock-radar's (the date
+          # tag can move with a second publish).
+          image: docker.io/jakerobb/math-facts:REPLACE_WITH_FIRST_PUBLISHED_TAG@sha256:REPLACE
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: http
+              containerPort: 8080
+          # /healthz is answered by nginx itself (the app's nginx.conf).
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            # nginx writes its pid file and request-body/proxy temp files
+            # under /tmp (nginx-unprivileged's defaults); the rest of the
+            # filesystem is read-only.
+            - mountPath: /tmp
+              name: tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
