@@ -51,7 +51,7 @@ Evaluate the stack and look for issues. Pick the single most-concerning issue (a
   group by source order by rows_30m desc
   SQL
   ```
-  Healthy: `unifi` and `pi-journal` both have thousands of rows with a `newest` within a few minutes of now. `talos-kernel` and `docker` are sparse (Talos only logs when something happens, and most containers are quiet), so tens of rows, or a few, is fine. Trouble: `unifi` or `pi-journal` missing or stale (more than about 10 minutes old), or all four sources gone, which means Vector or the SigNoz OTLP path is down.
+  Healthy: `unifi` has thousands of rows and `pi-journal` a few hundred, both with a `newest` within a few minutes of now. An idle rpi5-1 sends about 240 `pi-journal` rows per 30 minutes (2026-12-09), mostly cron, sshd and systemd. SSH sessions add a lot: a heavy SSH loop pushed it to about 9,000 per 30 minutes before 2026-12-07, so judge it by staleness, not by volume. `talos-kernel` and `docker` are sparse (Talos only logs when something happens, and most containers are quiet), so tens of rows, or a few, is fine. Trouble: `unifi` or `pi-journal` missing or stale (more than about 10 minutes old), or all four sources gone, which means Vector or the SigNoz OTLP path is down.
 
 Next, look at the versions of everything -- apps, dependencies, and infrastructure. Determine whether new versions exist, and prepare a report for me. Group into four sections:
 
