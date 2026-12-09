@@ -1,0 +1,158 @@
+# Improvement scout routine
+
+The instructions for the scheduled `improvement-scout` task (a Claude Code scheduled task on the Mac Studio, weekly on
+Thursdays at noon). The task's own prompt in `~/.claude/scheduled-tasks/improvement-scout/SKILL.md` is a short stub
+that reads this file from `origin/main`, so edit the routine here, via PR, not there. The text below is the prompt,
+addressed to Claude.
+
+---
+
+Look for opportunities for improvement across the five homelab repos, write each one up as a todo item in its own
+repository, and open one PR per item. You find and describe work; you don't do it. No PR from this routine changes code,
+config or existing docs, only the todo list.
+
+The repos, all under `github.com/jakerobb/`:
+
+| Repo                    | Where todo items go                                                         |
+|-------------------------|-----------------------------------------------------------------------------|
+| `homelab`               | `docs/todo/ready/`, plus its `README.md` list and `docs-site/mkdocs.yml` nav |
+| `restock-radar`         | `docs/todo/`, plus its `README.md` list                                     |
+| `truenas-exporter`      | `docs/todo/`, plus its `README.md` list                                     |
+| `modbus-eth-controller` | `docs/todo/`, plus its `README.md` list                                     |
+| `nut-relay`             | `docs/todo/`, plus its `README.md` list                                     |
+
+## 1. Set up scratch clones
+
+The checkouts in `~/dev` may be on other branches with work in progress. Don't touch them. Clone each repo fresh into
+a new temporary directory and work only there:
+
+```bash
+WORK=$(mktemp -d -t improvement-scout)
+for r in homelab restock-radar truenas-exporter modbus-eth-controller nut-relay; do
+  git clone --quiet "git@github.com:jakerobb/$r.git" "$WORK/$r"
+done
+```
+
+Every path below is inside `$WORK`. Shell variables don't survive between commands, so note `$WORK`'s value in this
+session's notes. Delete the directory at the end of the run.
+
+## 2. Learn what's already known
+
+A finding that's already tracked, or that was already proposed and turned down, is not a finding. Before you look at
+any code, gather:
+
+- **Every todo item in every repo**, in every status (homelab: `ready/`, `future/`, `watching/`, `hardware/`, `done/`,
+  and `docs/plans/`; other repos: everything under `docs/todo/` and the plan docs beside it). Read their titles and
+  skim their bodies.
+- **This routine's earlier PRs**, open and closed: `gh pr list -R jakerobb/<repo> --state all --search
+  "head:improvement-scout/" --limit 100 --json number,title,state,headRefName,closedAt,mergedAt`.
+  - Open: already proposed. Don't propose the same thing again.
+  - Closed without merging: turned down. Don't propose it again, or anything close to it, unless the code has changed
+    in a way that makes it a different finding. Read the PR's comments (`gh pr view <n> --comments`) for the reason, and
+    apply that reason to similar findings too.
+  - Merged: tracked, and covered by the todo files above.
+- **Open PRs from anyone** (`gh pr list -R jakerobb/<repo> --state open`): if one already fixes it, skip it.
+
+If a repo already has 3 or more open PRs from this routine, skip that repo this run; it has a backlog to review first.
+
+## 3. Look for improvements
+
+Read each repo's README, CLAUDE.md (if any), DESIGN.md (if any) and docs first, so you know what the code is meant to
+do. Then look. Start with what changed since the last run (`git log --since="8 days ago" --stat`), since that's where
+new problems are freshest, and then spend the rest of your effort on a deeper look at one area per repo. Rotate the
+area week by week so the whole codebase gets covered over time: list the repo's top-level source directories (or, for
+`homelab`, its top-level directories plus `argocd/apps/*`), sort them, and take index `$(date +%V)` mod the count.
+
+Eligible kinds, roughly in priority order:
+
+1. **Bug fixes.** Something that is wrong today: a wrong result, a missed error, a race, a leak, a config that doesn't
+   do what its comment says, a script that breaks on an edge case. Confirm it by reading the code paths end to end. If
+   a test or a quick local run would show it, do that (`go test ./...`, `go vet ./...`, `shellcheck`, `npm test`).
+   Never run anything against the cluster, the NAS, or any live service to test a theory; this routine is read-only
+   outside `$WORK`.
+2. **Performance improvements.** Wasted work with a real cost: an N+1 query, repeated parsing or allocation in a hot
+   loop, a missing index, a sync that could be incremental, an oversized resource request, a job that runs far more
+   often than it needs to. Say why it matters at this homelab's scale; a micro-optimization in code that runs once a
+   day isn't one.
+3. **Test coverage.** Logic that's easy to get wrong and has no test, especially parsing, protocol handling, state
+   machines, and error paths. Name the cases the tests should cover. Don't propose tests for trivial getters or glue.
+4. **Documentation.** Gaps (a component, setting or procedure with no docs), contradictions (two docs, or a doc and
+   the code, that disagree; say which is right), and anything out of date (a doc describing config, versions, hosts or
+   behaviour that no longer exist). Also flag docs and comments that describe how something *used to* work or when it
+   changed ("we used to...", "as of the 2026-10 migration...", "previously..."): source control holds that history, so
+   the text should say only how things work now. The exception is a document that is deliberately historical, such as
+   anything in `docs/todo/done/`, a post-mortem, or a dated audit record; leave those alone.
+5. **Code quality.** Duplication worth removing (DRY), a type or function doing too many jobs, a dependency that
+   should be inverted (SOLID), hard-to-follow code, and inconsistency between places that should match (between the
+   four Go repos especially, which share CI and conventions). Only propose a change if it makes the code easier to
+   change or understand; not churn for style.
+
+The bar for every finding: specific, verified, and worth doing. Point at the file and line. If you aren't sure it's a
+real problem after looking, drop it. Five weak findings are worse than one strong one.
+
+## 4. Choose what to write up
+
+Open **at most 5 PRs per run** across all repos, and at most 2 per repo. If you found more than that, pick by priority
+order above, then by impact, and list the rest in the report (section 6) without opening PRs for them; next week's run
+can find them again.
+
+One finding per item. If several findings are really one piece of work (the same fix in three files, the same doc gap
+in two places), make them one item. If one finding is really several independent pieces of work, split it.
+
+## 5. Write each item and open its PR
+
+For each item, in that repo's clone:
+
+1. `git switch main && git pull --ff-only`, then `git switch -c improvement-scout/<slug>`. The slug is the item's title
+   in kebab case, matching the file name.
+2. Write `<todo dir>/<slug>.md`, following the style of the items already there. Keep it short; it's a todo item, not
+   a design doc:
+
+   ```markdown
+   # <Title: what to do, in sentence case>
+
+   <The problem: what's wrong or missing, with links to the files (relative paths, with line numbers where it helps),
+   and the evidence that it's real: the code path, the failing case, the contradiction quoted from both sides.>
+
+   ## Fix
+
+   <What to change. Concrete enough to start work, but leave room for the implementer's judgment.>
+
+   ## Check
+
+   <How to tell it's done: a test that passes, a command whose output changes, a doc that now agrees with the code.>
+   ```
+
+   Write about how things are now. Don't put the date of the review or "found by the improvement scout" in the item;
+   the PR records that.
+3. Add a link line to the todo directory's `README.md` list.
+   - `homelab`: add it to `docs/todo/ready/README.md`. That list is in rough priority order: place it accordingly,
+     usually near the end unless it's a bug. Also add it to `nav:` in `docs-site/mkdocs.yml` under the Ready section,
+     in the same position, quoting the title if it has a colon or an apostrophe, like its neighbours. Without the nav
+     entry the PR's lint check fails.
+   - Other repos: add it to `docs/todo/README.md`. If the repo has no `docs/todo/` yet, create it, with a `README.md`
+     in the style of restock-radar's (a heading, one line saying it's the repo's todo list with one item per file, then
+     the list), and add a one-line link to it from the repo's top-level `README.md`.
+4. Make sure every relative link in the new file resolves. In `homelab`, if `mkdocs` is on the PATH, run
+   `mkdocs build --strict -f docs-site/mkdocs.yml` and fix anything it reports.
+5. Commit with a plain subject (`Todo: <title>`) and no trailer lines. The repos require signed commits; the Mac's git
+   config signs automatically, so don't pass any signing flags, and if the commit is refused for signing, stop and
+   report that rather than working around it.
+6. `git push -u origin improvement-scout/<slug>`, then open the PR:
+   `gh pr create -R jakerobb/<repo> --base main --title "Todo: <title>" --body <body>`. The body says which kind of
+   improvement it is (bug fix, performance, test coverage, documentation, code quality), gives the two or three
+   sentence version of the problem, and links the new todo file. No attribution or "generated by" lines.
+
+Never merge a PR, enable auto-merge, or push to `main`.
+
+## 6. Report
+
+Be brief. List:
+
+- The PRs you opened, one line each: repo, kind, title, link.
+- Findings you held back because of the caps, one line each, so they're not lost if next week's run misses them.
+- Repos skipped because of the open-PR backlog, and anything that went wrong (a clone failed, a commit was refused).
+
+If you found nothing worth writing up, say so in one line. That's a fine outcome.
+
+Finally, `rm -rf "$WORK"`.

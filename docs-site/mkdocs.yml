@@ -118,6 +118,7 @@ nav:
       - Upgrade checker routine: skills/upgrade-checker/instructions.md
       - Rolling node change: skills/rolling-node-change/instructions.md
       - etcd restore drill: skills/etcd-restore-drill/instructions.md
+      - Improvement scout routine: skills/improvement-scout/instructions.md
       - PoE switch firmware upgrade: docs/poe-switch-firmware-upgrade.md
       - Pi 5 U-Boot fix: talos/tools/uboot-fix/README.md
   - Hosts:
