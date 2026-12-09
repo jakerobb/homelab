@@ -2914,7 +2914,8 @@ vision LLM). It's a trial. Deployed as [`apps/keystone/`](apps/keystone/applicat
   broadcast that only works on its own L2 network, then connects to it on 8080 (adoption) and 5432 (the Find Anything
   database), and Keystone dials Protect on 7442-7444. The pod's default network is the normal pod network (Gateway,
   DNS, Ollama, model downloads), and a second interface, `net1`, puts it on the Security VLAN at `192.168.39.4` (below
-  the DHCP pool, which starts at `.6`). How that's plumbed: the Mac's `vlan0` (a macOS VLAN interface, tag 2 on `en0`,
+  the DHCP pool, which starts at `.6`) with a fixed MAC, `02:00:00:00:39:04`, so UniFi sees the same client after every
+  pod restart. How that's plumbed: the Mac's `vlan0` (a macOS VLAN interface, tag 2 on `en0`,
   with IPv4 and IPv6 off) → the Studio VM's second NIC, `enp0s8` ([`run-vm.sh`](../scripts/talos-vm-host/run-vm.sh))
   → a Talos bridge, `br-sec`, with no address on the node
   ([`studio-security-vlan.yaml`](../talos/patches/studio-security-vlan.yaml)) → the pod, via Multus and the `bridge`
