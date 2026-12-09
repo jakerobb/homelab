@@ -7,8 +7,12 @@
 #
 # A fixed address, 192.168.39.4: below the Security network's DHCP pool (which starts at .6), so no reservation
 # is needed. host-local with a one-address range is a static IP; its state lives in /run/cni (tmpfs), so a stale
-# allocation clears on reboot. No gateway: the pod's default route stays on the pod network (eth0), and only the
-# connected 192.168.39.0/24 route uses net1. ipMasq off so Protect sees the real source address.
+# allocation clears on reboot. A fixed MAC too, 02:00:00:00:39:04 (locally administered, after the VLAN and address,
+# like the worker NICs' 02:00:00:00:00:3x): without one the bridge plugin makes a random MAC for every new pod, and
+# UniFi lists each as a new, unnamed client. It goes in args.cni.mac, because the plugin ignores a top-level "mac"
+# key. The Deployment's Recreate strategy means two pods never hold it at once. No gateway: the pod's default route
+# stays on the pod network (eth0), and only the connected 192.168.39.0/24 route uses net1. ipMasq off so Protect sees
+# the real source address.
 #
 # Traffic on net1 bypasses Cilium entirely, so networkpolicy.yaml doesn't cover it. To UniFi, 192.168.39.4 is an
 # ordinary Security VLAN device: other VLANs reach it through the gateway's zone rules, the Security VLAN directly.
@@ -28,6 +32,7 @@ spec:
       "isDefaultGateway": false,
       "ipMasq": false,
       "hairpinMode": false,
+      "args": { "cni": { "mac": "02:00:00:00:39:04" } },
       "ipam": {
         "type": "host-local",
         "ranges": [[{"subnet": "192.168.39.0/24", "rangeStart": "192.168.39.4", "rangeEnd": "192.168.39.4"}]],

@@ -33,6 +33,14 @@ Evaluate the stack and look for issues. Pick the single most-concerning issue (a
     IDX=$(( $(date +%j) % SHARDS ))
     sed -n "$(( IDX*SHARD + 1 )),$(( IDX*SHARD + SHARD ))p" /tmp/pods.txt
     ```
+  - **Known noise: don't report these.** Each one is understood and tracked elsewhere, and its entry goes once the fix
+    lands. A known message is still worth reporting if it changes shape: a new rate far above the one given, or alongside
+    real failures.
+    - `kube-controller-manager`: `error syncing CronJobController <ns>/<name>, requeuing: Operation cannot be fulfilled on
+      cronjobs.batch ... the object has been modified`, a few seconds after CronJob runs finish (about 80 a day, nearly
+      all `eso-restarter`). It's a harmless stale-cache race in the upstream CronJob controller, and the retry succeeds.
+      Tracked in docs/todo/future/upstream-fix-for-cronjob-object-has-been-modified-log-noise.md, where the upstream PR
+      is checked. Whether CronJobs actually succeed is the separate CronJob/Job runs check above.
 - **Compose stack on rpi5-1** (what's left: `nut-upsd`, `unbound`, `telegraf`, `vector`). `restart: unless-stopped` hides flapping behind an "Up" status, so check `docker inspect -f '{{.Name}} {{.RestartCount}} {{.State.StartedAt}}'` for restarts or recent start times, then skim the logs of anything suspicious. `nut-upsd` is the UPS feed the cluster's `nut-exporter` reads, so if it dies the UPS data vanishes silently. `vector` carries syslog and Talos kernel logs to SigNoz, so confirm recent logs are actually arriving there. Don't judge it by `docker logs vector`: it logs only its startup banner and errors, so an empty or tiny log is normal. Ask SigNoz's ClickHouse instead (Vector tags its rows with a `source_type` resource attribute):
   ```bash
   ssh jakerobb@rpi5-1.lan 'kubectl -n signoz exec -i chi-signoz-clickhouse-cluster-0-0-0 -c clickhouse -- clickhouse-client --multiquery' <<'SQL'
@@ -69,11 +77,11 @@ Check the Talos version we run against the same fork tag too: if nodes are on di
 workers moved to v1.14.6 and the Pis stayed on v1.14.5), report it as drift to close, naming the version the Pis are waiting for and
 since when, and flag any difference beyond the patch number as a problem.
 
-Finally, review todo/FUTURE.md. Every item gets a real look; do not triage by heading or by date alone.
+Finally, review the future items: docs/todo/future/, one file per item, listed in its README.md. Every item gets a real
+look; do not triage by title or by date alone.
 
-- **Read the whole file.** It is long enough that a single `cat` gets truncated in the middle. Read it with the Read tool in
-  chunks (`offset`/`limit`) until you have seen every `## ` section's body. If any output shows a "truncated" marker,
-  re-read that range. In the report, state how many items you reviewed, and list any you could not read.
+- **Read every item file in full**, not just the README's list. If any output shows a "truncated" marker, re-read that
+  file in chunks. In the report, state how many items you reviewed, and list any you could not read.
 - **Items with a date** ("on or after YYYY-MM-DD"): unblocked if the date has passed and nothing in the item's own
   conditions says otherwise.
 - **Items waiting on something upstream** (a GitHub issue, PR, or release, e.g. external-secrets#6941, onepassword-sdk-go#288,
@@ -82,18 +90,19 @@ Finally, review todo/FUTURE.md. Every item gets a real look; do not triage by he
   Report new comments, replies, status changes, or fixes since the date the item was written, even if the item isn't
   fully unblocked. Compare against what the item says is already known. Also note whether the version we run contains the fix.
 - **Items waiting on a confirmation** ("confirm X landed"): run the check the item describes. If it passes, move it to
-  todo/DONE.md (not READY.md), following DONE.md's existing entry style. (Items that need action go to READY.md.)
+  docs/todo/done/ (not ready/), following the existing done items' style. (Items that need action go to ready/.)
 - **Items waiting on external events** (a second user, a purchase, hardware): leave them unless you see evidence the
   condition has changed.
 
-Move unblocked items to todo/READY.md (done items to DONE.md), and tell me exactly what you moved and why. Separately,
-list any upstream activity worth my attention on items that stay in FUTURE.md.
+Move unblocked items to docs/todo/ready/ (done items to docs/todo/done/), and tell me exactly what you moved and why.
+Moving an item means `git mv` of its file, then moving its line from the old directory's README.md list to the new
+one's (ready/ is in rough priority order, so place it accordingly; done/ has the newest at the top), and fixing relative links
+that point at it. Separately, list any upstream activity worth my attention on items that stay in future/.
 
-Then run todo/WATCHING.md, the list of fixed problems we're watching for a recurrence. Every `## ` entry gets its check
-run, every time, with no sampling and no skipping entries that were fine yesterday.
+Then run the watching items: docs/todo/watching/, the fixed problems we're watching for a recurrence, one file per
+entry. Every entry gets its check run, every time, with no sampling and no skipping entries that were fine yesterday.
 
-- **Read the whole file** with the Read tool in chunks (`offset`/`limit`) until you've seen every entry's body, as for
-  FUTURE.md. Count the entries.
+- **Read every entry file in full**, as for the future items. Count the entries.
 - **Run each entry's Check** exactly as written, then compare against its Healthy and Trouble criteria. If a check can't be
   run (SSH fails, a command is refused, the output is empty in a way that doesn't mean "healthy"), that is itself
   something to report; don't assume healthy.
@@ -101,4 +110,4 @@ run, every time, with no sampling and no skipping entries that were fine yesterd
   is in the entry, say so.
 - **Retire when:** if an entry's retirement condition is met, say so, but leave the entry for me to retire.
 
-In your report, be brief. I don't need to hear about all the things you checked that were fine. Focus on issues and opportunities, but do include the FUTURE.md review summary (items reviewed, moved, and upstream activity) and a one-line WATCHING.md summary (entries checked, and which were in trouble). For the four sections above, exclude them entirely if there's nothing to do.
+In your report, be brief. I don't need to hear about all the things you checked that were fine. Focus on issues and opportunities, but do include the future/ review summary (items reviewed, moved, and upstream activity) and a one-line watching/ summary (entries checked, and which were in trouble). For the four sections above, exclude them entirely if there's nothing to do.

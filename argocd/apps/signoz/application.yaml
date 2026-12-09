@@ -1,5 +1,6 @@
 # Cluster observability (logs/metrics/traces) — closes out the
-# "Log and Metrics aggregation" item in todo/READY.md. Runs on
+# "Log and Metrics aggregation" item in
+# docs/todo/done/log-and-metrics-aggregation-signoz.md. Runs on
 # talos-worker-mbp (see talos/README.md#additional-worker-talos-worker-mbp-added-2026-09-22),
 # a deliberately temporary/disposable node — hence the hard requirement
 # below that every stateful piece lives on hexos-iscsi, never node-local.

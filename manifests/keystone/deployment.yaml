@@ -80,7 +80,7 @@ spec:
         # pg_hba.conf that allows `postgres` only from localhost and `unifi-protect` only
         # from KEYSTONE_CONTROLLER_IP over TLS. Protect reaches it at 192.168.39.4:5432.
         - name: postgres
-          image: ghcr.io/seearms/keystone-postgres:sha-f886e1b@sha256:5f6b980023fb8e2591917a3af3cd71532b65a11713898a7e7f70149920da1af0
+          image: ghcr.io/seearms/keystone-postgres:0.1.13@sha256:d98209a375eb0f38d715964ef67ca4eb85b4f54c63a7a99f3fe1a6912f726dd0
           restartPolicy: Always
           env:
             - name: POSTGRES_USER
@@ -134,12 +134,9 @@ spec:
               name: pgdata
       containers:
         - name: keystone
-          # Both images are pinned to upstream commit f886e1b, after 0.1.2: it keeps the
-          # pre-adoption announcement to Protect quiet, and joins the discovery multicast
-          # group on the advertise_ip interface (net1), not whichever the OS picks (seeARMS/keystone#47).
-          # Renovate can't compare sha-* tags, so move both back to a version tag
-          # by hand once a release includes #47 (0.1.3 or later).
-          image: ghcr.io/seearms/keystone:sha-f886e1b@sha256:174a1cc8a1acd8786841e12ebde25d070e85888ce629564298c0b2784fa728d1
+          # Keep both images on the same release (renovate.json groups them). Plain version tags
+          # only: the -cuda and -intel variants are for hosts with those accelerators.
+          image: ghcr.io/seearms/keystone:0.1.13@sha256:bc96b599ea4b9e6ca91b141a6a89d522f4a46bf9b67f70a994ac303da2e96c63
           env:
             - name: KEYSTONE_CONFIG
               value: /config/config.yaml
@@ -204,12 +201,13 @@ spec:
             failureThreshold: 5
           resources:
             # Upstream: ~1.6 GB idle with CLIP ViT-L/14 fp32, ~2.3 GB after the first Find
-            # Anything text query. Measure and revisit after it has run for a while.
+            # Anything text query. Measured 3.2 GiB after a few days with captions and search
+            # only; faces, LPR, Whisper and GFPGAN (~1 GiB more while loaded) pushed it to 6Gi.
             requests:
               cpu: 250m
-              memory: 2Gi
+              memory: 3Gi
             limits:
-              memory: 4Gi
+              memory: 6Gi
           volumeMounts:
             - mountPath: /state
               name: state

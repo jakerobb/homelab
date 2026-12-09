@@ -117,6 +117,7 @@ nav:
       - eso-restarter: manifests/eso-restarter/README.md
       - Upgrade checker routine: skills/upgrade-checker/instructions.md
       - Rolling node change: skills/rolling-node-change/instructions.md
+      - etcd restore drill: skills/etcd-restore-drill/instructions.md
       - PoE switch firmware upgrade: docs/poe-switch-firmware-upgrade.md
       - Pi 5 U-Boot fix: talos/tools/uboot-fix/README.md
   - Hosts:
@@ -149,12 +150,155 @@ nav:
       - Proxmox: terraform/proxmox/README.md
       - Cloudflare: terraform/cloudflare/README.md
       - SigNoz: terraform/signoz/README.md
+  - To do:
+      - Overview: docs/todo/README.md
+      - Ready:
+          - Overview: docs/todo/ready/README.md
+          - "MacBook Pro host: finish the move to QEMU": docs/todo/ready/macbook-pro-host-finish-the-move-to-qemu.md
+          - Dual-stack cluster (IPv4 + IPv6): docs/todo/ready/dual-stack-cluster-ipv4-and-ipv6.md
+          - Secrets rotation (external systems): docs/todo/ready/secrets-rotation-external-systems.md
+          - "Narrow the rpi5-1 firewall's NUT rule": docs/todo/ready/narrow-the-rpi5-1-firewalls-nut-rule.md
+          - Pin container images by digest: docs/todo/ready/pin-container-images-by-digest.md
+          - Gate the jump-box Terraform jobs with an Environment: docs/todo/ready/gate-the-jump-box-terraform-jobs-with-an-environment.md
+          - "Prove modbus's signed Swagger commit": docs/todo/ready/prove-modbuss-signed-swagger-commit.md
+          - "Make the four repos' rulesets agree": docs/todo/ready/make-the-four-repos-rulesets-agree.md
+          - A read-only Docker Hub token for CI: docs/todo/ready/a-read-only-docker-hub-token-for-ci.md
+          - Let Renovate read vulnerability alerts: docs/todo/ready/let-renovate-read-vulnerability-alerts.md
+          - Stop copying the workflows: docs/todo/ready/stop-copying-the-workflows.md
+          - Smoke-test restock-radar in a temporary namespace: docs/todo/ready/smoke-test-restock-radar-in-a-temporary-namespace.md
+          - VolumeSnapshots for the iSCSI volumes: docs/todo/ready/volumesnapshots-for-the-iscsi-volumes.md
+          - Move the remaining hand-applied CRDs under ArgoCD: docs/todo/ready/move-the-remaining-hand-applied-crds-under-argocd.md
+          - "Watch the first Renovate auto-merges, then widen the rules": docs/todo/ready/watch-the-first-renovate-auto-merges-then-widen-the-rules.md
+          - Watch the new rollout deadlines: docs/todo/ready/watch-the-new-rollout-deadlines.md
+          - Resilience follow-ups from the 2026-10-18 audit: docs/todo/ready/resilience-follow-ups-from-the-2026-10-18-audit.md
+          - ArgoCD automated sync for its own chart: docs/todo/ready/argocd-automated-sync-for-its-own-chart.md
+          - Linode workload migration: docs/todo/ready/linode-workload-migration.md
+          - "Memory requests for SigNoz's ClickHouse operator": docs/todo/ready/memory-requests-for-signozs-clickhouse-operator.md
+          - "Replace SigNoz's ZooKeeper with ClickHouse Keeper": docs/todo/ready/replace-signozs-zookeeper-with-clickhouse-keeper.md
+          - Decide whether to fork go-sdk and the 1Password SDK: docs/todo/ready/decide-whether-to-fork-go-sdk-and-the-1password-sdk.md
+      - Future:
+          - Overview: docs/todo/future/README.md
+          - HexOS B2 backup bucket deletion: docs/todo/future/hexos-b2-backup-bucket-deletion.md
+          - Authelia RBAC group/role mapping: docs/todo/future/authelia-rbac-grouprole-mapping.md
+          - InfluxDB 2.x pin → 3.x: docs/todo/future/influxdb-2-to-3.md
+          - "democratic-csi on TrueNAS's JSON-RPC API (hold HexOS/TrueNAS below 26.x)": docs/todo/future/democratic-csi-on-truenas-json-rpc-api.md
+          - Revisit the parked domains: docs/todo/future/revisit-the-parked-domains.md
+          - "Jump box OS: Debian 12 (bookworm) -> 13 (trixie)": docs/todo/future/jump-box-os-debian-12-bookworm-to-13-trixie.md
+          - Close the Hover account: docs/todo/future/close-the-hover-account.md
+          - ESO 1Password wedged-client fix: docs/todo/future/eso-1password-wedged-client-fix.md
+          - Follow up on the 1Password SDK stack-leak reports: docs/todo/future/follow-up-on-the-1password-sdk-stack-leak-reports.md
+          - "Remove restock-radar's `npm <12` Renovate constraint": docs/todo/future/remove-restock-radars-npm-12-renovate-constraint.md
+          - Pi 5 Talos upgrades past v1.14.5 (fork v1.14.7 builds break boot): docs/todo/future/pi-5-talos-upgrades-past-v1-14-5.md
+          - "Upstream fix for CronJob \"object has been modified\" log noise": docs/todo/future/upstream-fix-for-cronjob-object-has-been-modified-log-noise.md
+      - Watching:
+          - Overview: docs/todo/watching/README.md
+          - ESO 1Password wedged client (eso-restarter): docs/todo/watching/eso-1password-wedged-client.md
+          - UniFi Network app GC thrash on the CGFiber (47Net.lan): docs/todo/watching/unifi-network-app-gc-thrash.md
+          - "UPS Tower stuck \"Adopting\" in UniFi": docs/todo/watching/ups-tower-stuck-adopting-in-unifi.md
+      - Hardware:
+          - Overview: docs/todo/hardware/README.md
+          - Run CAT6 to the living room AV cupboard: docs/todo/hardware/cat6-to-the-living-room-av-cupboard.md
+          - Move the gateways off the rack shelf: docs/todo/hardware/move-the-gateways-off-the-rack-shelf.md
+          - Longer ONT cable: docs/todo/hardware/longer-ont-cable.md
+          - Move the RPi mount to the back rail: docs/todo/hardware/move-the-rpi-mount-to-the-back-rail.md
+          - Move the PDU Pro to the back rail: docs/todo/hardware/move-the-pdu-pro-to-the-back-rail.md
+          - WLED controller offline: docs/todo/hardware/wled-controller-offline.md
+          - Join the LED strips: docs/todo/hardware/join-the-led-strips.md
+          - Connect the KVM: docs/todo/hardware/connect-the-kvm.md
+          - Second keystone patch panel: docs/todo/hardware/second-keystone-patch-panel.md
+          - Aggregation switch: docs/todo/hardware/aggregation-switch.md
+      - Done:
+          - Overview: docs/todo/done/README.md
+          - "MS-A2 to 64 GB, Studio worker, iGPU buffer (2026-12-04)": docs/todo/done/ms-a2-to-64-gb-studio-worker-igpu-buffer.md
+          - "SigNoz log ingestion stalled twice, now alerted (2026-11-22)": docs/todo/done/signoz-log-ingestion-stalled-twice-now-alerted.md
+          - kubeconform external-secrets.io schema pin dropped (2026-11-12): docs/todo/done/kubeconform-external-secrets-schema-pin-dropped.md
+          - SigNoz ClickHouse volume plateaued (2026-11-11): docs/todo/done/signoz-clickhouse-volume-plateaued.md
+          - kube-prometheus-stack v93 lint unblocked (2026-11-11): docs/todo/done/kube-prometheus-stack-v93-lint-unblocked.md
+          - "Alert when the NAS's Cloud Sync fails (2026-11-09)": docs/todo/done/alert-when-the-nass-cloud-sync-fails.md
+          - Home Assistant backup shrink explained (2026-11-09): docs/todo/done/home-assistant-backup-shrink-explained.md
+          - NAS app backups copied offsite to B2 (2026-11-09): docs/todo/done/nas-app-backups-copied-offsite-to-b2.md
+          - "`zigbee2mqtt-data` growth explained (2026-11-09)": docs/todo/done/zigbee2mqtt-data-growth-explained.md
+          - "ClickHouse memory and `metric_log` TTL fixes confirmed (2026-11-09)": docs/todo/done/clickhouse-memory-and-metric-log-ttl-fixes-confirmed.md
+          - Mac Studio on the Temperatures dashboard (2026-11-08): docs/todo/done/mac-studio-on-the-temperatures-dashboard.md
+          - Re-audit memory requests (2026-11-04): docs/todo/done/re-audit-memory-requests.md
+          - "HexOS iSCSI target out of command memory: retired": docs/todo/done/hexos-iscsi-target-out-of-command-memory-retired.md
+          - "rpi5-1 host firewall: enforcing": docs/todo/done/rpi5-1-host-firewall-enforcing.md
+          - Doorbell relay PoE auto-recovery stays off: docs/todo/done/doorbell-relay-poe-auto-recovery-stays-off.md
+          - Radar no longer flags completed CronJob pods: docs/todo/done/radar-no-longer-flags-completed-cronjob-pods.md
+          - "Headlamp's ServiceAccount narrowed to `view`": docs/todo/done/headlamps-serviceaccount-narrowed-to-view.md
+          - SSH hardening on rpi5-1 and free GitHub security features: docs/todo/done/ssh-hardening-on-rpi5-1-and-free-github-security-features.md
+          - "Hardware migration (SSD install, Proxmox, Talos worker, HexOS VM)": docs/todo/done/hardware-migration-proxmox-talos-worker-hexos-vm.md
+          - "Cilium `upgradeCompatibility` flag removed": docs/todo/done/cilium-upgradecompatibility-flag-removed.md
+          - ArgoCD manages its own Helm chart: docs/todo/done/argocd-manages-its-own-helm-chart.md
+          - "Renovate auto-merge, tier 1": docs/todo/done/renovate-auto-merge-tier-1.md
+          - Rollout guards on the auto-merged apps: docs/todo/done/rollout-guards-on-the-auto-merged-apps.md
+          - "Readiness probes everywhere we can, and a cluster-wide progress deadline": docs/todo/done/readiness-probes-and-a-cluster-wide-progress-deadline.md
+          - "Platform alerts: certificate expiry, flapping containers, stale CronJobs": docs/todo/done/platform-alerts-certificate-expiry-flapping-containers.md
+          - Synthetic checks of the public hostnames: docs/todo/done/synthetic-checks-of-the-public-hostnames.md
+          - Radar added beside Headlamp: docs/todo/done/radar-added-beside-headlamp.md
+          - Homepage retired; Glance is the dashboard: docs/todo/done/homepage-retired-glance-is-the-dashboard.md
+          - Jump box swap (4GB Pi becomes rpi5-1; the 16GB Pi becomes talos-worker-3): docs/todo/done/jump-box-swap.md
+          - ESO auto-restart on a wedged 1Password client: docs/todo/done/eso-auto-restart-on-a-wedged-1password-client.md
+          - rpi5-1 mail-alert reliability (msmtpq): docs/todo/done/rpi5-1-mail-alert-reliability-msmtpq.md
+          - "Slow DNS in rpi5-1's Compose containers": docs/todo/done/slow-dns-in-rpi5-1s-compose-containers.md
+          - rpi5-1 desktop cleanup (jump box prep): docs/todo/done/rpi5-1-desktop-cleanup-jump-box-prep.md
+          - Documentation site (docs.jakerobb.org): docs/todo/done/documentation-site.md
+          - Ingress (Gateway API): docs/todo/done/ingress-gateway-api.md
+          - ArgoCD: docs/todo/done/argocd.md
+          - Authelia SSO: docs/todo/done/authelia-sso.md
+          - "Metrics: instant metrics (metrics-server + kube-prometheus-stack)": docs/todo/done/metrics-server-and-kube-prometheus-stack.md
+          - Log and Metrics aggregation (SigNoz): docs/todo/done/log-and-metrics-aggregation-signoz.md
+          - Proxmox host config backup: docs/todo/done/proxmox-host-config-backup.md
+          - etcd / control-plane backups: docs/todo/done/etcd-control-plane-backups.md
+          - HexOS storage: docs/todo/done/hexos-storage.md
+          - "Talos control-plane installer & firmware fix": docs/todo/done/talos-control-plane-installer-firmware-fix.md
+          - Talos cluster reliability fixes: docs/todo/done/talos-cluster-reliability-fixes.md
+          - Alerting: docs/todo/done/alerting.md
+          - "Caddy -> Gateway API (Compose workload migration)": docs/todo/done/caddy-to-gateway-api-compose-workload-migration.md
+          - Unpoller (Compose workload migration): docs/todo/done/unpoller-compose-workload-migration.md
+          - Mosquitto (Compose workload migration): docs/todo/done/mosquitto-compose-workload-migration.md
+          - Zigbee2MQTT (Compose workload migration): docs/todo/done/zigbee2mqtt-compose-workload-migration.md
+          - matter-server (Compose workload migration): docs/todo/done/matter-server-compose-workload-migration.md
+          - Home Assistant (Compose workload migration): docs/todo/done/home-assistant-compose-workload-migration.md
+          - Scrypted (Compose workload migration): docs/todo/done/scrypted-compose-workload-migration.md
+          - Z-Wave JS UI (Compose workload migration): docs/todo/done/z-wave-js-ui-compose-workload-migration.md
+          - "nut-exporter: NUT relay and web UI (Compose workload migration)": docs/todo/done/nut-exporter-compose-workload-migration.md
+          - NetworkOptimizer (Compose workload migration): docs/todo/done/networkoptimizer-compose-workload-migration.md
+          - modbus-controller (Compose workload migration): docs/todo/done/modbus-controller-compose-workload-migration.md
+          - change-detection and browserless (Compose workload migration): docs/todo/done/change-detection-and-browserless-compose-migration.md
+          - Compose observability stack retired: docs/todo/done/compose-observability-stack-retired.md
+          - "NetworkOptimizer's own InfluxDB": docs/todo/done/networkoptimizers-own-influxdb.md
+          - ntfy (Compose workload migration): docs/todo/done/ntfy-compose-workload-migration.md
+          - Homepage dashboard widgets: docs/todo/done/homepage-dashboard-widgets.md
+          - Gateway API forward-auth (Cilium ExternalAuth filter): docs/todo/done/gateway-api-forward-auth-cilium-externalauth-filter.md
+          - "Homepage TrueNAS widget: JSON-RPC API": docs/todo/done/homepage-truenas-widget-json-rpc-api.md
+          - GHA Terraform automation: docs/todo/done/gha-terraform-automation.md
+          - "CI: render and validate Kubernetes manifests": docs/todo/done/ci-render-and-validate-kubernetes-manifests.md
+          - Alertmanager inhibit_rules cascade: docs/todo/done/alertmanager-inhibit-rules-cascade.md
+          - Descheduler: docs/todo/done/descheduler.md
+          - Audit app memory requests against real usage: docs/todo/done/audit-app-memory-requests-against-real-usage.md
+          - Mac host disk alert: docs/todo/done/mac-host-disk-alert.md
+          - Cluster secrets via 1Password + External Secrets Operator: docs/todo/done/cluster-secrets-via-1password-and-external-secrets-operator.md
+          - "Domains: Hover -> Cloudflare": docs/todo/done/domains-hover-to-cloudflare.md
+          - Clean up orphaned PVs: docs/todo/done/clean-up-orphaned-pvs.md
+          - "Compose deploy: stop restarting Telegraf on every deploy": docs/todo/done/compose-deploy-stop-restarting-telegraf-on-every-deploy.md
+          - "SigNoz dashboards as code, and a Temperatures dashboard": docs/todo/done/signoz-dashboards-as-code-and-a-temperatures-dashboard.md
+          - "Compose: Watchtower -> Renovate": docs/todo/done/compose-watchtower-to-renovate.md
+          - "democratic-csi: pin the CSI sidecars": docs/todo/done/democratic-csi-pin-the-csi-sidecars.md
+          - "Talos workload isolation (`SecurityProfileConfig`)": docs/todo/done/talos-workload-isolation-securityprofileconfig.md
+          - "Renovate npm install breakage (`@yarnpkg/core@4.9.2`)": docs/todo/done/renovate-npm-install-breakage.md
+          - Default-deny NetworkPolicies: docs/todo/done/default-deny-networkpolicies.md
+          - Pin GitHub Actions to commit SHAs: docs/todo/done/pin-github-actions-to-commit-shas.md
+          - Compose workload migration: docs/todo/done/compose-workload-migration.md
+          - Prometheus PVC steady-state usage: docs/todo/done/prometheus-pvc-steady-state-usage.md
+          - "Renovate under the `all-branches` ruleset": docs/todo/done/renovate-under-the-all-branches-ruleset.md
+          - Proxmox config backup after the jump box swap: docs/todo/done/proxmox-config-backup-after-the-jump-box-swap.md
+          - Old Compose data removed from rpi5-1: docs/todo/done/old-compose-data-removed-from-rpi5-1.md
+          - Repo cleanup after the Home Assistant and Scrypted moves: docs/todo/done/repo-cleanup-after-the-home-assistant-and-scrypted-moves.md
+          - Home Assistant pointed at in-cluster addresses: docs/todo/done/home-assistant-pointed-at-in-cluster-addresses.md
+          - "Go apps: shared CI, required checks and Renovate coverage": docs/todo/done/go-apps-shared-ci-required-checks-and-renovate-coverage.md
+          - Dropped the matter-server and Z-Wave JS WebSocket VIPs: docs/todo/done/dropped-the-matter-server-and-z-wave-js-websocket-vips.md
   - Plans:
-      - Ready: todo/READY.md
-      - Future: todo/FUTURE.md
-      - Watching: todo/WATCHING.md
-      - Hardware: todo/HARDWARE.md
       - NAS purchase:
-          - Overview: todo/nas-purchase/README.md
-          - DIY build: todo/nas-purchase/DIY.md
-      - Done: todo/DONE.md
+          - Overview: docs/plans/nas-purchase/README.md
+          - DIY build: docs/plans/nas-purchase/DIY.md

@@ -1,0 +1,12 @@
+# To do
+
+The homelab's todo list, one item per file, in a directory per status. Move an item between directories as its status
+changes (`git mv`), and keep each directory's README.md list in step.
+
+- [Ready](ready/README.md): items available to be worked, in rough priority order.
+- [Future](future/README.md): items blocked by something outside our control.
+- [Watching](watching/README.md): fixed problems that should stay fixed, each with a check the daily upgrade checker runs.
+- [Hardware](hardware/README.md): planned physical changes, a mixture of ready- and future-style items.
+- [Done](done/README.md): completed work, kept for reference.
+
+Plans too big for one item live in [`../plans/`](../plans/nas-purchase/README.md).

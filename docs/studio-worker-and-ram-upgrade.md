@@ -13,7 +13,7 @@ One runbook for three connected changes, in three phases so that only the last o
 - **The workers don't need the RAM.** In early November 2026 the MS-A2 workers used 2.1 and 2.4 GiB of 8, mbp 6.6 of 24
   and worker-3 5.1 of 16. The only documented memory problem is HexOS: SCST (the iSCSI target) sizes its buffer limits
   at 25% of the NAS's RAM (40% of that per device), and its allocation failures stalled volumes on 2026-09-29, 10-05,
-  10-07 and 10-11 (see [`../todo/READY.md`](../todo/READY.md)). 32 GiB gives roughly 8 GiB and 3.2 GiB there, against
+  10-07 and 10-11 (see [HexOS iSCSI target out of command memory](todo/done/hexos-iscsi-target-out-of-command-memory-retired.md)). 32 GiB gives roughly 8 GiB and 3.2 GiB there, against
   about 2.5 GiB and 1 GiB at 10 GiB. The plan was 24 GiB until 2026-12-04, when it became 32 GiB plus a 24 GiB worker:
   the host will only ever run these two VMs (the MS-A2 becomes a bare-metal Talos node once the NAS has its own box),
   so there's no reason to leave RAM spare.
@@ -48,7 +48,7 @@ Run `kubectl`, `talosctl` and `ssh proxmox` on the jump box (`ssh jakerobb@rpi5-
 
 Do these once, ahead of the other steps.
 
-- Connect the KVM to the MS-A2 ([`../todo/HARDWARE.md`](../todo/HARDWARE.md)), so phase 3's BIOS change doesn't also
+- Connect the KVM to the MS-A2 ([Connect the KVM](todo/hardware/connect-the-kvm.md)), so phase 3's BIOS change doesn't also
   mean finding a monitor and keyboard.
 - Check that nothing will refuse to schedule on fewer nodes. Look for `DoNotSchedule` topology spreads and required
   anti-affinity:
@@ -290,7 +290,7 @@ Power the VM off but **keep it** for a week as a rollback. Then:
 - Update the read-only-volume checks in [`troubleshooting.md`](troubleshooting.md) and
   [`proxmox-os-updates.md`](proxmox-os-updates.md), which loop over `for n in 34 35`, to `36 35`. Update the node
   counts and tables in `talos/README.md` (including the NIC-speed table), `overview.md`, the rolling-node-change
-  skill's "All 7 nodes" and the `HARDWARE.md` entry.
+  skill's "All 7 nodes" and the [Hardware](todo/hardware/README.md) entry.
 
 ### Restarting a wedged VM
 
@@ -535,7 +535,7 @@ ssh truenas-ops 'sudo zfs snapshot -r data@pre-truenas-update'
 Check the release notes for pre-update actions (none were needed from 25.10.7 to 25.10.8), then install from the
 TrueNAS UI (System, Update, Install Update) and let it reboot into the new boot environment. This is a patch release
 within 25.x, so it doesn't touch the `democratic-csi` REST-API hold (see
-[`../todo/FUTURE.md`](../todo/FUTURE.md#democratic-csi-on-truenass-json-rpc-api-hold-hexostruenas-below-26x)). If
+[democratic-csi on TrueNAS's JSON-RPC API (hold HexOS/TrueNAS below 26.x)](todo/future/democratic-csi-on-truenas-json-rpc-api.md)). If
 HexOS manages TrueNAS updates itself, use whatever path it gives you rather than fighting it.
 
 When it's back, confirm it booted the new version and is healthy before going on. This is the same check as 3.8, just
@@ -583,7 +583,7 @@ ssh proxmox "shutdown -h now"
 - Unplug the power, swap the two SODIMMs, reassemble.
 - Boot to the BIOS. Catching the Del key over the KVM is hard; once Proxmox is up, `ssh proxmox "systemctl reboot
   --firmware-setup"` reboots straight into it, and Proxmox's GRUB menu has a **UEFI Firmware Settings** entry.
-- Confirm 64 GB is detected, then apply the UMA change from [`HARDWARE.md`](../todo/HARDWARE.md): **Advanced, AMD CBS,
+- Confirm 64 GB is detected, then apply the UMA change (since done; see [the completion note](todo/done/ms-a2-to-64-gb-studio-worker-igpu-buffer.md)): **Advanced, AMD CBS,
   NBIO Common Options, GFX Configuration, UMA Frame buffer Size**, which only shows while iGPU Configuration is
   `UMA_SPECIFIED`. The choices are Auto and 1G to 16G (no 512M), and it was 2G; set **1G**. Do **not** disable the iGPU,
   the HDMI console is the break-glass. The BIOS ignores the mouse over the KVM and the KVM delivers keys late, so
@@ -720,7 +720,8 @@ for n in 31 34 35 36; do echo "$n:"; talosctl -n 192.168.102.$n dmesg | grep -E 
 - Terraform: `hexos.tf` `dedicated = 32768` and `talos-worker.tf` `dedicated = 24576`, with rewritten comments
   (done on the `fix-nas-outage-standby-deadline` branch). It's a no-op apply, since 3.7 already set both values live;
   check that the `proxmox` plan on the PR shows no changes.
-- `todo/HARDWARE.md`: delete the done UMA, RAM and Studio items. Add a completion note to `todo/DONE.md`.
+- `todo/HARDWARE.md` (now [`todo/hardware/`](todo/hardware/README.md)): delete the done UMA, RAM and Studio items. Add a
+  completion note to [`todo/done/`](todo/done/README.md).
 - `todo/DONE.md`: the retired "HexOS iSCSI target out of command memory" entry mentions "another RAM increase" only as
   a fallback; note that SCST's limits are now the 32 GiB ones.
 - Update `docs/overview.md`, `docs/proxmox-os-updates.md` (the "29.1 GiB usable" arithmetic) and `talos/README.md`

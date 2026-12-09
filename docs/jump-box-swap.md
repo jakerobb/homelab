@@ -1,12 +1,12 @@
 # Jump box swap runbook (4GB Pi replaces rpi5-1; the 16GB Pi becomes a Talos worker)
 
-**Status: done 2026-10-06** (shut down 11:38, worker joined 15:08; see [`todo/DONE.md`](../todo/DONE.md) for the
+**Status: done 2026-10-06** (shut down 11:38, worker joined 15:08; see [Jump box swap](todo/done/jump-box-swap.md) for the
 summary). This page is kept as the record and as a template for any future jump box or Pi worker swap. The notes
 added while doing it (the temporary-address swap, the MAC filter, the HAT swap, the SD card's size) are folded into the
 steps below.
 
 This is the execution plan for the swap described in
-[`todo/HARDWARE.md`](../todo/HARDWARE.md). The idea: the 1TB SSD that holds
+[Hardware](todo/hardware/README.md). The idea: the 1TB SSD that holds
 rpi5-1's OS and data moves to a new 4GB Raspberry Pi 5, which then *is* rpi5-1
 (same hostname, same SSH host keys, same `.2` address, same cron jobs, same
 secrets). The old 16GB Pi gets a fresh 256GB SSD with Talos and joins the
@@ -129,7 +129,7 @@ and fix it, or postpone.
       accepting: none of the 447,487 queries in the previous 72 hours of
       Unbound's query log came from an IPv6 client address. Giving the
       cluster Unbound an IPv6 address is a separate future item (see
-      [`todo/READY.md`](../todo/READY.md)).
+      [Dual-stack cluster](todo/ready/dual-stack-cluster-ipv4-and-ipv6.md)).
 - [ ] A rehearsal succeeded: at a quiet time, `docker stop unbound` on
       rpi5-1 for three minutes, confirm clients and the cluster keep
       resolving, then `docker start unbound`. Keep it under five minutes and
@@ -461,7 +461,7 @@ entirely on the cluster Unbound and whatever the clients cached.
 
 The UPS stays with the *jump box* for now, with Compose's `nut-upsd` still
 doing the job, so there's no monitoring gap beyond the swap itself. That's a
-deliberate change from `todo/HARDWARE.md`, which moves the UPS to the worker
+deliberate change from [Hardware](todo/hardware/README.md), which moves the UPS to the worker
 and runs `nut-upsd` in the cluster. Do that later as its own change, once the
 worker has been stable for a while (see "After the swap").
 

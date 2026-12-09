@@ -1,0 +1,30 @@
+# Own Application, same as restock-radar's. See argocd/README.md's math-facts
+# section.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: math-facts
+  namespace: argocd
+  annotations:
+    # New-version notification (argocd/README.md's "Deploy notifications").
+    # An empty value is correct: the recipient is in the key.
+    notifications.argoproj.io/subscribe.on-image-deployed.ntfy: ""
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/jakerobb/homelab.git
+    targetRevision: main
+    path: manifests/math-facts
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: math-facts
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m

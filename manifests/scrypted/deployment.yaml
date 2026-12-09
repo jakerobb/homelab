@@ -87,7 +87,7 @@ spec:
               name: data
       containers:
         - name: scrypted
-          image: koush/scrypted:v0.149.0-noble-full@sha256:a070dab1a3fe886cbb6f2cb343f8e76dbbc261c8fc5ed78c3f1de5dd6c4b46a6
+          image: koush/scrypted:v0.151.0-noble-full@sha256:ae9f3de631d1e0946ca0c5603de3023b1d5c0a8b6aa63559a868c0758fef2ff5
           imagePullPolicy: IfNotPresent
           env:
             - name: TZ

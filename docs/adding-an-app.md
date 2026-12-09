@@ -4,7 +4,7 @@ Checklist/standards doc for onboarding a new workload into the Talos/ArgoCD
 cluster. Each numbered section below is a decision this repo has
 already made once; don't re-litigate it per app, just follow it. (The
 apps that used to run on `rpi5-1`'s Docker Compose stack were all moved
-this way; see [`todo/DONE.md`](../todo/DONE.md#compose-workload-migration).) The
+this way; see [Compose workload migration](todo/done/compose-workload-migration.md).) The
 worked example throughout is Headlamp
 ([`argocd/apps/headlamp/`](../argocd/apps/headlamp/application.yaml),
 [`manifests/headlamp/`](../manifests/headlamp/)) — added 2026-09-21, and

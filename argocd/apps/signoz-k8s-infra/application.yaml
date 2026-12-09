@@ -5,7 +5,7 @@
 # ("otelAgent") tailing /var/log/pods/*/*/*.log by default, plus a small
 # cluster-level Deployment for K8s object/event metrics). This is the piece
 # that actually closes the "ship pod and node logs" half of
-# todo/READY.md#log-and-metrics-aggregation, not just the metrics side.
+# docs/todo/done/log-and-metrics-aggregation-signoz.md, not just the metrics side.
 #
 # Same destination namespace as the main signoz app (shared, tightly
 # coupled — same pattern as cert-manager-config sharing cert-manager's
