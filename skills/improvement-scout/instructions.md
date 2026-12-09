@@ -161,9 +161,11 @@ For each item, in that repo's clone:
    - Other repos: add it to `docs/todo/README.md`. If the repo has no `docs/todo/` yet, create it, with a `README.md`
      in the style of restock-radar's (a heading, one line saying it's the repo's todo list with one item per file, then
      the list), and add a one-line link to it from the repo's top-level `README.md`.
-4. Make sure every relative link in the new file resolves. In `homelab`, if `mkdocs` is on the PATH, run
-   `DOCS_GIT_DATES=false NO_MKDOCS_2_WARNING=1 mkdocs build --strict -f docs-site/mkdocs.yml` (the check CI runs) and
-   fix anything it reports.
+4. Make sure every relative link in the new file resolves. In `homelab`, run the check CI runs and fix anything it
+   reports:
+   `DOCS_GIT_DATES=false NO_MKDOCS_2_WARNING=1 ~/.local/bin/mkdocs build --strict -f docs-site/mkdocs.yml`. (`mkdocs`
+   is installed with pipx at the version in `docs-site/requirements.txt`, and the routine's shell may not have
+   `~/.local/bin` on its PATH. If it's missing, say so in the report and rely on the PR's lint check.)
 5. Commit with a plain subject (`Todo: <title>`) and no trailer lines. The repos require signed commits; the Mac's git
    config signs automatically, so don't pass any signing flags, and if the commit is refused for signing, stop and
    report that rather than working around it.
