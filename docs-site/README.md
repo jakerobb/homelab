@@ -15,6 +15,13 @@ in [`mkdocs.yml`](mkdocs.yml). CI fails any PR that adds a Markdown file
 without a nav entry. `CLAUDE.md` is the one file deliberately left out (see
 `SKIP_FILES` in [`hooks/repo_docs.py`](hooks/repo_docs.py)).
 
+Todo items are the exception. Each `docs/todo/<dir>/` section of the nav has
+only its `Overview:` entry in `mkdocs.yml`, and the hook adds the directory's
+items: first those its `README.md` links to, in that order and with the link
+text as the title, then any others, by their `# ` heading. So a new todo file
+needs no `mkdocs.yml` change, and is on the site even before it's in its
+README list.
+
 Write links the way GitHub expects them: relative paths, with `#anchors`
 from GitHub's heading slugs. They work in both places.
 

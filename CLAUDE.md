@@ -33,4 +33,7 @@ Before making any change:
 Every Markdown file in the repo is published at docs.jakerobb.org (see
 [`docs-site/README.md`](docs-site/README.md)). When adding a new `.md` file,
 add it to `nav:` in `docs-site/mkdocs.yml`, or the PR's lint check fails.
+The exception is todo items under `docs/todo/<dir>/`: the docs hook builds
+their nav entries from the files, so add the item to its directory's
+`README.md` list instead.
 Write links as GitHub-style relative paths; they work on both.
