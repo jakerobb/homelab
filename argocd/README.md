@@ -55,7 +55,7 @@ upgrade` from rpi5-1 for anything that isn't ArgoCD's own bootstrap.
 - **Sync policy: fully automated (`selfHeal: true`, `prune: true`)** on every
   app managed under `apps/`. Chosen deliberately over the safer
   automated-no-prune middle ground: nothing stateful (PVCs etc.) is under
-  ArgoCD's management yet — see [`../todo/DONE.md`](../todo/DONE.md#hexos-storage) — so
+  ArgoCD's management yet — see [HexOS storage](../docs/todo/done/hexos-storage.md) — so
   prune's main hazard (deleting real stateful data that's missing from a
   manifest) doesn't apply yet. **Revisit this once storage-backed workloads
   (e.g. an NFS-backed `StorageClass` from the HexOS TODO) go under ArgoCD's
@@ -165,7 +165,7 @@ on every device, no manually-added DNS entries per app:
 
 ## Authelia SSO (decided 2026-09-13)
 
-Fronting **ArgoCD only** for now — see [`../todo/READY.md`](../todo/READY.md) for the
+Fronting **ArgoCD only** for now — see [Compose workload migration](../docs/todo/done/compose-workload-migration.md) for the
 per-workload plan to migrate everything currently on the RPi5 16GB's Docker
 Compose stack (Grafana, NetworkOptimizer, etc.) into the cluster one at a
 time; those get added to Authelia's `access_control` as they land, not now.
@@ -184,7 +184,7 @@ time; those get added to Authelia's `access_control` as they land, not now.
   It's a deliberate bridge, not a long-term answer: PVs are backed by a
   directory on whichever single node the pod lands on, no redundancy. Fine
   for Authelia's small SQLite file; superseded once the
-  [HexOS storage TODO](../todo/DONE.md#hexos-storage) provides a real NFS/SMB
+  [HexOS storage TODO](../docs/todo/done/hexos-storage.md) provides a real NFS/SMB
   `StorageClass`. `reclaimPolicy: Retain` (not the chart's `Delete` default)
   since this is also the first PVC-backed workload under ArgoCD's
   fully-automated `prune: true` — see the "Sync policy" bullet above.
@@ -193,7 +193,7 @@ time; those get added to Authelia's `access_control` as they land, not now.
   [`install/values.yaml`](install/values.yaml)), so there's no need for
   Cilium's Gateway API `ExternalAuth` HTTPRoute filter — which isn't
   available yet anyway at the cluster's current Cilium version (1.19.5 vs.
-  the 1.20+ it needs; see [`../todo/DONE.md`](../todo/DONE.md#gateway-api-forward-auth-cilium-externalauth-filter)). That filter only
+  the 1.20+ it needs; see [Gateway API forward-auth (Cilium ExternalAuth filter)](../docs/todo/done/gateway-api-forward-auth-cilium-externalauth-filter.md)). That filter only
   becomes relevant once a Compose app that *doesn't* speak OIDC natively
   (NetworkOptimizer, change-detection, etc.) actually migrates in.
 - **Exposure:** `HTTPRoute` on `homelab-gateway` (auto-created by the
@@ -262,7 +262,7 @@ time; those get added to Authelia's `access_control` as they land, not now.
 Replaced the Docker Compose stack's Watchtower (removed 2026-09-28; every
 image in `docker-compose/docker-compose.yml` is now pinned and bumped by
 Renovate PRs like everything else) — see the
-[`DONE.md`](../todo/DONE.md#compose-workload-migration) note this replaces.
+[Compose workload migration](../docs/todo/done/compose-workload-migration.md) note this replaces.
 
 - **PR-based, not in-place patching.** Watchtower silently swaps running
   containers; that model fights GitOps (git is supposed to be the source of
@@ -298,7 +298,7 @@ Renovate PRs like everything else) — see the
   - **What doesn't, on purpose:** every Helm chart (kube-prometheus-stack,
     SigNoz, cert-manager, ESO, democratic-csi, Authelia, ARC) and anything with
     CRDs, until the remaining hand-applied CRDs are under ArgoCD and the
-    rendered diff covers them (see `todo/READY.md`); Cilium and ArgoCD (manual
+    rendered diff covers them (see [Watch the first Renovate auto-merges](../docs/todo/ready/watch-the-first-renovate-auto-merges-then-widen-the-rules.md)); Cilium and ArgoCD (manual
     sync, and a merge isn't a deploy); ntfy (the alert delivery path); the ARC
     runner image and the tool versions pinned in the runner Dockerfile and
     workflows (a bad runner breaks lint for every PR, and the PR's own lint runs
@@ -402,7 +402,7 @@ Renovate PRs like everything else) — see the
     The run fails if Renovate abandons the repository over a registry or host error. Keep the job at `LOG_LEVEL: info`: the logs are public.
   - In **restock-radar**, add the Actions secret `HOMELAB_DISPATCH_TOKEN`: a fine-grained PAT for `jakerobb/homelab` only,
     with **Actions: Read and write** and nothing else.
-  - Rotate the three GitHub secrets with the other GitHub tokens (see `todo/READY.md`, "Secrets rotation").
+  - Rotate the three GitHub secrets with the other GitHub tokens (see [Secrets rotation](../docs/todo/ready/secrets-rotation-external-systems.md)).
   The other three Go apps don't have this yet.
 - **GitHub token (one-time, manual):** Renovate needs a token that can push
   branches and open PRs against this repo. Create a **fine-grained personal
@@ -473,7 +473,7 @@ chart `kube-prometheus-stack` from `prometheus-community`.
 - **Grafana still disabled.** Today's actual goal is just feeding OpenLens,
   and the existing Compose-stack Grafana on the 16GB Pi already covers
   dashboarding until that workload migrates in (see
-  [`DONE.md`](../todo/DONE.md#compose-workload-migration)).
+  [Compose workload migration](../docs/todo/done/compose-workload-migration.md)).
 - **Alertmanager enabled 2026-09-20** (was disabled at initial deploy — no
   notification receiver was wired up yet, see git history for this section's
   original wording). Surfaced by a scheduled health check: Prometheus had
@@ -521,7 +521,7 @@ chart `kube-prometheus-stack` from `prometheus-community`.
 - **Storage:** `hexos-iscsi` (already the cluster default StorageClass, with
   `reclaimPolicy: Retain` — see [`democratic-csi`](apps/democratic-csi/application.yaml)),
   10Gi, 10-day retention. Deliberately modest — no VictoriaMetrics
-  remote-write yet (see [`DONE.md`](../todo/DONE.md#log-and-metrics-aggregation-signoz)),
+  remote-write yet (see [Log and Metrics aggregation (SigNoz)](../docs/todo/done/log-and-metrics-aggregation-signoz.md)),
   so this is a bridge, not the long-term store.
 - **Kubelet scrape TLS:** `insecureSkipVerify` is already the chart default
   for the kubelet `ServiceMonitor` — same call already made for
@@ -1405,7 +1405,7 @@ every 5 minutes, and Healthchecks.io emails if the pings stop.
 ## SigNoz (decided and deployed 2026-09-22)
 
 Cluster observability (logs/metrics/traces in one stack) — closes out
-`todo/READY.md`'s "Log and Metrics aggregation" item. Runs on
+[Log and Metrics aggregation](../docs/todo/done/log-and-metrics-aggregation-signoz.md). Runs on
 `talos-worker-mbp` (see
 [`talos/README.md`](../talos/README.md#additional-worker-talos-worker-mbp-added-2026-09-22)),
 a deliberately temporary node — every stateful piece is on `hexos-iscsi`
@@ -1609,7 +1609,7 @@ pattern as `cert-manager-config` sharing `cert-manager`'s namespace) — a
 DaemonSet (`otelAgent`) tailing `/var/log/pods/*/*/*.log` by default plus a
 small cluster-level `Deployment` (`otelDeployment`) for K8s object/event
 metrics. This is the piece that actually closes the "ship pod and node
-logs" half of `todo/READY.md`, not just the metrics side. Runs on all 6
+logs" half of [Log and Metrics aggregation](../docs/todo/done/log-and-metrics-aggregation-signoz.md), not just the metrics side. Runs on all 6
 nodes including the tainted arm64 Pi5 control planes (default tolerations
 `- operator: Exists`, confirmed multi-arch image support live).
 
@@ -1996,7 +1996,7 @@ deployed as [`apps/truenas-exporter/`](apps/truenas-exporter/application.yaml) �
 UniFi controller metrics (devices, clients, DPI, sites), polled from the
 Cloud Gateway Fiber by [unpoller](https://github.com/unpoller/unpoller).
 The first service moved under the "Compose workload migration" plan in
-[`../todo/READY.md`](../todo/READY.md) (ntfy went earlier, on its own). Deployed as
+[Compose workload migration](../docs/todo/done/compose-workload-migration.md) (ntfy went earlier, on its own). Deployed as
 [`apps/unpoller/`](apps/unpoller/application.yaml) →
 [`manifests/unpoller/`](../manifests/unpoller/).
 
@@ -2173,7 +2173,7 @@ ChangeDetection's and Browserless's store watches (ChangeDetection itself moved 
   `homeassistant-backups` and `scrypted-backups` use. **VolumeSnapshots were
   considered and not used:** none of it exists here (no snapshot controller, no
   `VolumeSnapshotClass`, snapshots off in democratic-csi's values), and turning
-  it on changes the storage path every PVC shares (READY.md has the details).
+  it on changes the storage path every PVC shares ([VolumeSnapshots for the iSCSI volumes](../docs/todo/ready/volumesnapshots-for-the-iscsi-volumes.md) has the details).
 - **Restoring a backup.** Scale the app down, copy a backup over the live
   database from a throwaway pod that mounts both volumes, and scale it back up:
 
@@ -2368,7 +2368,7 @@ observability stack retires, so it now has its own:
   Swapping in Prometheus would be a multi-week upstream rewrite, so it
   wasn't pursued.
 - **Pinned to 2.x.** InfluxDB 3 has no Flux, so `renovate.json` holds the
-  image below 3.0. See [`../todo/FUTURE.md`](../todo/FUTURE.md#influxdb-2x-pin--3x).
+  image below 3.0. See [InfluxDB 2.x pin → 3.x](../docs/todo/future/influxdb-2-to-3.md).
 - **Memory.** 4Gi limit. Flux queries are capped at 1GiB each and 2.5GiB
   in total, with up to 8 running at once and 100 queued, so a runaway query
   fails on its own instead of getting the pod OOM-killed. If charts start
@@ -2461,7 +2461,7 @@ controller is a network radio at `tcp://192.168.102.20:6638`, so nothing is hard
   brand-new install with no old store, `kubectl exec ... -c restore -- touch /store/.restored` skips the wait.
 - **Config ownership: seeded once, then the app's.** `settings.json` is copied in from the `zwave-js-ui-seed`
   ConfigMap only if the store has none. After that, UI changes persist on the PVC and git is not authoritative. Editing
-  the ConfigMap later does nothing to a seeded store. (The reasoning is in `todo/READY.md`'s home automation entry.)
+  the ConfigMap later does nothing to a seeded store. (The reasoning is in [Z-Wave JS UI](../docs/todo/done/z-wave-js-ui-compose-workload-migration.md).)
 - **Security keys are env vars, not file contents.** The S0/S2 and Long Range keys come from the
   `zwave-js-ui-security-keys` ExternalSecret (1Password item of the same name in `homelab-k8s`) as `KEY_*` env vars. The
   seed's key objects are empty on purpose: the app crashes at startup (`parseSecurityKeys`, `Cannot set properties of
@@ -2767,7 +2767,7 @@ meantime, so don't do it with a timer-based automation mid-run. Pick a quiet day
      or `lxc*` addresses, pick the right adapter in Settings → System → Network.
    - The companion app reconnects, and one automation fires.
    - Run the backup once: `kubectl -n homeassistant create job --from=cronjob/homeassistant-backup ha-backup-test`.
-5. After a week of stable behavior, delete `~/docker/homeassistant/` on rpi5-1 (see `todo/FUTURE.md`). Until then it's
+5. After a week of stable behavior, delete `~/docker/homeassistant/` on rpi5-1 (done; see [Old Compose data removed from rpi5-1](../docs/todo/done/old-compose-data-removed-from-rpi5-1.md)). Until then it's
    the rollback: revert the PR and restore the Compose service (the restore script never modifies the old directory).
    Anything changed in the new instance since the cutover is lost on rollback.
 
@@ -2828,7 +2828,7 @@ ready, probably 5 minutes. The UniFi cameras themselves keep recording to Protec
    - Run the backup once: `kubectl -n scrypted create job --from=cronjob/scrypted-backup scrypted-backup-test`.
    - If a camera's live view won't load and the log says "video codec must be h264 but is h265", set its encoding to
      Standard in UniFi Protect (Enhanced is H.265, which HomeKit can't play). That was the Garage camera's problem.
-5. After a week of stable behavior, delete `~/docker/scrypted/` on rpi5-1 (see `todo/FUTURE.md`). Until then it's the
+5. After a week of stable behavior, delete `~/docker/scrypted/` on rpi5-1 (done; see [Old Compose data removed from rpi5-1](../docs/todo/done/old-compose-data-removed-from-rpi5-1.md)). Until then it's the
    rollback: revert the PR and restore the Compose service (the restore script never modifies the old directory). Anything
    changed in the new instance since the cutover is lost on rollback.
 
@@ -2893,7 +2893,7 @@ Nothing else depends on it.
    - Send a test notification (Settings, Notifications) and confirm it arrives in the ntfy `changedetection` topic.
    - `nc -zv 192.168.102.2 3000` from another machine is refused, and so is `:5000`.
    - Run the backup once: `kubectl -n change-detection create job --from=cronjob/change-detection-backup change-detection-backup-test`.
-4. After a week of stable behavior, delete `~/docker/change-detection/` on rpi5-1 (see `todo/FUTURE.md`). Until then it's
+4. After a week of stable behavior, delete `~/docker/change-detection/` on rpi5-1 (done; see [Old Compose data removed from rpi5-1](../docs/todo/done/old-compose-data-removed-from-rpi5-1.md)). Until then it's
    the rollback: revert the PR and restore the Compose services (the restore script never modifies the old directory).
    Anything changed in the new instance since the cutover is lost on rollback.
 
@@ -3170,7 +3170,7 @@ Deployed as [`apps/unbound/`](apps/unbound/application.yaml) →
 
 - **Content comes from all over the repo.** Every `*.md` file is a page, where
   it already lives (`README.md`, `argocd/README.md`, `docs/*.md`,
-  `todo/*.md`, ...). A small MkDocs hook
+  `docs/todo/*/*.md`, ...). A small MkDocs hook
   ([`docs-site/hooks/repo_docs.py`](../docs-site/hooks/repo_docs.py)) adds them
   to the build, since MkDocs otherwise only reads a single `docs_dir`. The
   same hook adapts GitHub-flavored Markdown for Python-Markdown: links to

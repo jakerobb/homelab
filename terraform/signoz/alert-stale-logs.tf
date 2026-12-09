@@ -16,7 +16,7 @@
 # for "Exporting failed" and the ClickHouse replicas for a read-only table:
 #   SELECT database, table, is_readonly FROM system.replicas WHERE is_readonly
 # Restarting signoz-otel-collector clears a wedged collector. A read-only table
-# needs the force_restore_data flag (see todo/DONE.md, 2026-11-22).
+# needs the force_restore_data flag (see docs/todo/done/signoz-log-ingestion-stalled-twice-now-alerted.md).
 #
 # Delivery is the ntfy-alertmanager channel from alert-packet-loss.tf.
 

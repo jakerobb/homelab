@@ -91,7 +91,8 @@ and database files are **not** committed:
   Scrypted.
 - `change-detection/` — moved to the cluster 2026-10-05 together with its history (the
   datastore was copied into the PVC, minus the UniFi store watches); the directory on rpi5-1 is the
-  rollback until deleted, see `todo/FUTURE.md`.
+  rollback until deleted (since done, see
+  [Old Compose data removed from rpi5-1](../docs/todo/done/old-compose-data-removed-from-rpi5-1.md)).
 - `ntfy/cache/`.
 - `nut-conf/` — genuinely empty (confirmed 2026-09-20, permissions had
   drifted to unreadable — fixed to `u+x`), and unreferenced by anything: the

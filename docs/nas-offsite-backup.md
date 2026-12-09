@@ -59,7 +59,7 @@ it is a separate cost decision).
 4. **Dry run, then run it once** and compare file counts: `b2 ls --recursive jakerobb-homelab-nas-backups` against
    `find /mnt/data/k8s-nfs -type f | wc -l` on the NAS.
 5. **Prove a restore** by downloading one Home Assistant tarball from B2 and checking it with `tar -tzf`.
-6. Add the key to the secrets-rotation inventory in [`../todo/READY.md`](../todo/READY.md) (done 2026-11-09).
+6. Add the key to the secrets-rotation inventory in [Secrets rotation](todo/ready/secrets-rotation-external-systems.md) (done 2026-11-09).
 
 ## Checking it later
 

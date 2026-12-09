@@ -1,6 +1,6 @@
 # jakerobb.dev — personal website, moved from Hover 2026-09-26. The site and
-# its apps run on Linode (LKE) for now; see todo/FUTURE.md "Linode workload
-# migration". Records copied from Hover's DNS, minus the dead SendGrid ones.
+# its apps run on Linode (LKE) for now; see
+# docs/todo/ready/linode-workload-migration.md. Records copied from Hover's DNS, minus the dead SendGrid ones.
 # DNS-only (not proxied), same as it was at Hover.
 locals {
   jakerobb_dev_records = {

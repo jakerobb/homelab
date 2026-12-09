@@ -1,5 +1,5 @@
 # Authelia, fronting ArgoCD only for now (see argocd/README.md for the
-# full writeup and todo/READY.md for the Compose-workload migrations this doesn't
+# full writeup and docs/todo/done/compose-workload-migration.md for the Compose-workload migrations this doesn't
 # cover yet). Deliberately light: file-based user database (SQLite via
 # `storage.local`, no Postgres) and memory-based sessions (no Redis) — see
 # argocd/README.md for why that's an acceptable trade for a homelab.
@@ -8,7 +8,8 @@
 # argocd/install/values.yaml) rather than Gateway-level forward-auth —
 # ArgoCD supports OIDC natively, so there's no need for Cilium's
 # ExternalAuth HTTPRoute filter (which isn't available yet at the cluster's
-# current Cilium version anyway — see todo/DONE.md).
+# current Cilium version anyway — see
+# docs/todo/done/gateway-api-forward-auth-cilium-externalauth-filter.md).
 #
 # Secrets: authelia-secrets / users-database / oidc-jwk come from 1Password
 # via External Secrets Operator (manifests/external-secrets-config/
@@ -81,7 +82,7 @@ spec:
           # sessions, so the old SQLite DB/2FA registrations weren't worth
           # preserving. storageClassName is immutable on an existing PVC, so
           # this requires deleting the old `authelia` PVC once synced (see
-          # todo/READY.md/session notes) before the chart can recreate it here.
+          # docs/todo/done/authelia-sso.md) before the chart can recreate it here.
           storageClass: hexos-iscsi
           size: 200Mi
 
@@ -140,7 +141,7 @@ spec:
           # Apps gated via the Gateway-level ExternalAuth filter instead
           # (e.g. home.jakerobb.org, Glance) check against these rules. Add a rule per
           # app as each one moves off Compose and gets its own HTTPRoute (see
-          # todo/READY.md).
+          # docs/todo/done/compose-workload-migration.md).
           access_control:
             default_policy: 'deny'
             rules:

@@ -475,7 +475,7 @@ Workers use the Image Factory instead: `talosctl upgrade --image factory.talos.d
 ## Pi 5: fork v1.14.7-1 breaks boot
 
 Reported upstream as [yama6a/talos-raspberry-pi5#74](https://github.com/yama6a/talos-raspberry-pi5/issues/74); progress
-is tracked in [`../todo/FUTURE.md`](../todo/FUTURE.md). **Until it's resolved, leave every Pi 5 node on v1.14.5.**
+is tracked in [Pi 5 Talos upgrades past v1.14.5](../docs/todo/future/pi-5-talos-upgrades-past-v1-14-5.md). **Until it's resolved, leave every Pi 5 node on v1.14.5.**
 
 On 2026-11-25, upgrading `talos-worker-3` from v1.14.5 to a combined image built on `v1.14.7-1` left it boot-looping
 with no network link. `v1.14.7-1` ships a different Raspberry Pi device-tree and overlay set from `v1.14.5-1`, and the

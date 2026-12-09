@@ -19,7 +19,7 @@
 # later ones. Add
 # another entry
 # here (not a second ReferenceGrant) as more apps adopt the ExternalAuth
-# pattern from todo/DONE.md's "Gateway API forward-auth" list.
+# pattern from docs/todo/done/gateway-api-forward-auth-cilium-externalauth-filter.md.
 apiVersion: gateway.networking.k8s.io/v1
 kind: ReferenceGrant
 metadata:
