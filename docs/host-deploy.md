@@ -5,7 +5,7 @@ Every 5 minutes a launchd job fast-forwards a dedicated clone of this repo to `o
 owns itself, and **alerts through ntfy when a root-owned install is out of date**, naming the installer to run. It never
 has root, so it can't install those itself; the alert is the "something needs installing" signal.
 
-Today it runs on the Mac Studio. The MacBook Pro is next (see [`../todo/READY.md`](../todo/READY.md)). Nothing in the
+Today it runs on the Mac Studio. The MacBook Pro is next (see [MacBook Pro host: finish the move to QEMU](todo/ready/macbook-pro-host-finish-the-move-to-qemu.md)). Nothing in the
 script or the launchd job is host-specific: the only per-host part is a manifest.
 
 ## What each run does

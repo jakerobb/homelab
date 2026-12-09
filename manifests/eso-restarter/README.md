@@ -13,8 +13,8 @@ its 1MiB. After about 20 such failures every call fails with
 A DNS blip did this on 2026-09-30 and it lasted about 8 hours. Nothing breaks
 immediately (the Kubernetes Secrets keep their last values), but nothing
 syncs, which is why there's an alert for it. The root cause and the upstream
-reports are in [`../../todo/FUTURE.md`](../../todo/FUTURE.md) ("Follow up on
-the 1Password SDK stack-leak reports"): this job is the stopgap until a
+reports are in [Follow up on the 1Password SDK stack-leak reports](../../docs/todo/future/follow-up-on-the-1password-sdk-stack-leak-reports.md):
+this job is the stopgap until a
 fixed SDK reaches the ESO chart we run.
 
 ## What it does

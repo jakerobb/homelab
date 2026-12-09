@@ -464,10 +464,14 @@ I moved nearly everything from the Pi to Kubernetes. Only the hardware-pinned an
 UPS's NUT server, Telegraf and Vector) are left in Compose. On 2026-10-06 the old 16GB Pi became a Talos worker
 (`talos-worker-3`) and a new 4GB Pi took over as the jump box; see [`docs/jump-box-swap.md`](docs/jump-box-swap.md).
 
-I keep a todo list in the repo where it's easy to manage. There are five documents:
+I keep a todo list in the repo where it's easy to manage: [`docs/todo/`](docs/todo/README.md), one file per item,
+in a directory per status:
 
-* todo/READY.md -- todo-list items which are available to be worked
-* todo/FUTURE.md -- items which are blocked by some external dependency
-* todo/WATCHING.md -- fixed problems that should stay fixed, each with a check the daily upgrade checker runs
-* todo/DONE.md -- items already done
-* todo/HARDWARE.md -- planned physical changes. This doc is a mixture of ready- and future-style entries. 
+* [`ready/`](docs/todo/ready/README.md) -- items which are available to be worked
+* [`future/`](docs/todo/future/README.md) -- items which are blocked by some external dependency
+* [`watching/`](docs/todo/watching/README.md) -- fixed problems that should stay fixed, each with a check the daily upgrade checker runs
+* [`done/`](docs/todo/done/README.md) -- items already done
+* [`hardware/`](docs/todo/hardware/README.md) -- planned physical changes, a mixture of ready- and future-style items
+
+Bigger plans that aren't a single item, such as the [NAS purchase](docs/plans/nas-purchase/README.md), live in
+[`docs/plans/`](docs/plans/nas-purchase/README.md).

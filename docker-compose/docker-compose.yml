@@ -5,10 +5,10 @@ x-dns: &dns
 services:
   # homeassistant moved to the cluster on 2026-10-01 (manifests/homeassistant/).
   # The old config directory stays on rpi5-1 as the rollback until it's deleted
-  # (see todo/FUTURE.md).
+  # (see docs/todo/done/old-compose-data-removed-from-rpi5-1.md).
   # scrypted moved to the cluster on 2026-10-01 (manifests/scrypted/).
   # The old data directory stays on rpi5-1 as the rollback until it's deleted
-  # (see todo/FUTURE.md).
+  # (see docs/todo/done/old-compose-data-removed-from-rpi5-1.md).
 
   nut-upsd:
     <<: *dns
@@ -34,7 +34,7 @@ services:
 
   # change-detection and browserless moved to the cluster on 2026-10-05
   # (manifests/change-detection/). The old datastore stays on rpi5-1 as the
-  # rollback until it's deleted (see todo/FUTURE.md). compose-deploy's
+  # rollback until it's deleted (see docs/todo/done/old-compose-data-removed-from-rpi5-1.md). compose-deploy's
   # --remove-orphans stops the old containers on merge.
 
   # optimizer + network-optimizer-speedtest migrated to the k8s cluster

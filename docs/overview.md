@@ -43,7 +43,7 @@ flowchart TB
   Raspberry Pi 5 control-plane nodes and four workers: a VM on the MS-A2, a VM
   on the MacBook Pro, a VM on the Mac Studio and a 16GB Raspberry Pi 5. Workloads are moving off
   rpi5-1's Compose stack into the cluster one at a time
-  (see [the plan](../todo/READY.md)).
+  (see [the plan](todo/done/compose-workload-migration.md)).
 - **HexOS** (TrueNAS underneath) is a VM on the MS-A2 with the two big NVMe
   drives passed through. The MS-A2 has 64GB, split between HexOS (32 GiB) and
   `talos-worker-1` (24 GiB), and runs nothing else. It holds the family's shared files and every

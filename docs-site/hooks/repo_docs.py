@@ -1,7 +1,7 @@
 """MkDocs hook: publish the whole repo's Markdown, not just one docs_dir.
 
 The docs are spread across the repo (README.md, argocd/README.md,
-talos/README.md, docs/*.md, todo/*.md, ...) and cross-link each other with
+talos/README.md, docs/*.md, docs/todo/*/*.md, ...) and cross-link each other with
 GitHub-style relative paths. MkDocs refuses a docs_dir that contains its own
 config file, so instead of copying everything into a staging tree, this hook
 adds every repo Markdown file to the build straight from where it lives.

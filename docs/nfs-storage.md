@@ -163,4 +163,4 @@ To test the quota, write incompressible data (`/dev/urandom`). Zeros
 compress away on ZFS and never hit the refquota.
 
 Last run 2026-09-25, all passing. The results are in
-[`../todo/DONE.md`](../todo/DONE.md#hexos-storage).
+[HexOS storage](todo/done/hexos-storage.md).

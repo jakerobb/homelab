@@ -4,8 +4,8 @@
 Why: ESO's onepasswordsdk provider keeps one WASM client per process. After
 about 20 failed requests (a DNS blip is enough) the SDK's guest stack is
 exhausted, and from then on every call fails with `wasm error: out of bounds
-memory access` until the pod restarts. See todo/FUTURE.md ("Follow up on the
-1Password SDK stack-leak reports") and manifests/eso-restarter/README.md.
+memory access` until the pod restarts. See
+docs/todo/future/follow-up-on-the-1password-sdk-stack-leak-reports.md and manifests/eso-restarter/README.md.
 
 The error text isn't in the ExternalSecret's status (ESO keeps provider errors
 out of conditions); it's only in the Warning event (reason UpdateFailed) ESO

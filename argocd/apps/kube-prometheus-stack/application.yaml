@@ -1,6 +1,6 @@
 # Closes the other half of metrics-server's TODO (see
 # argocd/apps/metrics-server/application.yaml and
-# todo/DONE.md#metrics-instant-metrics-metrics-server--kube-prometheus-stack): OpenLens's own visual metrics
+# docs/todo/done/metrics-server-and-kube-prometheus-stack.md): OpenLens's own visual metrics
 # (the "Cluster" dashboard's CPU/Memory graphs, and even the plain usage bars
 # on the Nodes list) all run through a Prometheus it can query, separately
 # from the Kubernetes Metrics API metrics-server provides for `kubectl top`.
@@ -210,7 +210,7 @@ spec:
         # NotReady with no explanation from inside Kubernetes. Kubelet's own
         # image cleanup can't prevent this, because it measures the VM's
         # 66GB virtual disk, not the Mac's free space. It happened on
-        # 2026-09-24 (see todo/DONE.md "Mac host disk alert"): a burst of image
+        # 2026-09-24 (see docs/todo/done/mac-host-disk-alert.md): a burst of image
         # pulls stalled talos-worker-mbp after the Mac had sat below 1GB free
         # for hours. Thresholds are absolute: one busy rollout pulled ~8GB of
         # images, so 40GiB gives days of warning and 15GiB is "act now". Both
@@ -466,7 +466,7 @@ spec:
             # until SyntheticChecksMissing went pending (2026-10-18).
             probeSelectorNilUsesHelmValues: false
             # No VictoriaMetrics remote-write yet (see
-            # todo/READY.md#log-and-metrics-aggregation), so keep
+            # docs/todo/done/log-and-metrics-aggregation-signoz.md), so keep
             # local retention/storage modest — this is a bridge, not the
             # long-term store.
             retention: 10d

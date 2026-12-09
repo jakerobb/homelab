@@ -27,7 +27,7 @@ Two copies of the same metrics, for two different jobs:
   `9273`, and kube-prometheus-stack's Prometheus scrapes it as the `mac-hosts` job (a static target in
   [`argocd/apps/kube-prometheus-stack/application.yaml`](../argocd/apps/kube-prometheus-stack/application.yaml)). The
   `MacHostDiskSpaceLow` rule in that file fires through Alertmanager → ntfy like every other alert: warning below 40GiB
-  free, critical below 15GiB. SigNoz has no alerting wired up (see `todo/FUTURE.md`), which is why this second path
+  free, critical below 15GiB. SigNoz has no alerting wired up (see [Future](todo/future/README.md)), which is why this second path
   exists. A failed scrape (Mac off, Telegraf stopped, firewall) shows up as the chart's default `TargetDown` alert.
 
 Why the disk alert matters: the UTM VM's disk file only takes up space on the Mac as the VM writes to it. If the Mac

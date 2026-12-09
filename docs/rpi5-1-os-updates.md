@@ -120,4 +120,4 @@ Raspberry Pi. The supported path is a fresh image and a restore of the
 Compose stack and jump-box tooling. Not urgent while bookworm LTS still gets
 security fixes. Not done in the 2026-10-06 jump box swap, which moved the
 existing bookworm SSD onto the replacement 4GB Pi unchanged (the old 16GB Pi
-became a Talos worker). Tracked in [`../todo/FUTURE.md`](../todo/FUTURE.md).
+became a Talos worker). Tracked in [Jump box OS: Debian 12 to 13](todo/future/jump-box-os-debian-12-bookworm-to-13-trixie.md).
