@@ -72,7 +72,7 @@ spec:
                   # Our image: the stock runner plus lint's tools, built from
                   # images/arc-runner/. Public, so no pull secret.
                   # renovate: datasource=docker depName=ghcr.io/jakerobb/homelab-arc-runner
-                  image: ghcr.io/jakerobb/homelab-arc-runner:1.93@sha256:a75f59b4b65e2c41bc44ef967cc4eeb6b822d38753f360c4aab9240ef91e178b
+                  image: ghcr.io/jakerobb/homelab-arc-runner:1.97@sha256:00e1740d53d07abd9f12f149225ff4049b5f8ad66d2b4cee0bd040b34a58263b
                   command: ["/home/runner/run.sh"]
                   # A lint run peaks well under this (the helm renders are the
                   # biggest part); the limit is there so a runaway job can't
