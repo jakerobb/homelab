@@ -67,9 +67,8 @@ Eligible kinds, roughly in priority order:
 
 1. **Bug fixes.** Something that is wrong today: a wrong result, a missed error, a race, a leak, a config that doesn't
    do what its comment says, a script that breaks on an edge case. Confirm it by reading the code paths end to end. If
-   a test or a quick local run would show it, do that (`go test ./...`, `go vet ./...`, `shellcheck`, `npm test`).
-   Never run anything against the cluster, the NAS, or any live service to test a theory; this routine is read-only
-   outside `$WORK`.
+   a test or a quick local run would show it, do that (`go test ./...`, `go vet ./...`, `shellcheck`, `npm test`). Live
+   tests are fine too; see [Testing against live systems](#testing-against-live-systems) below.
 2. **Performance improvements.** Wasted work with a real cost: an N+1 query, repeated parsing or allocation in a hot
    loop, a missing index, a sync that could be incremental, an oversized resource request, a job that runs far more
    often than it needs to. Say why it matters at this homelab's scale; a micro-optimization in code that runs once a
@@ -86,6 +85,35 @@ Eligible kinds, roughly in priority order:
    should be inverted (SOLID), hard-to-follow code, and inconsistency between places that should match (between the
    four Go repos especially, which share CI and conventions). Only propose a change if it makes the code easier to
    change or understand; not churn for style.
+
+### Testing against live systems
+
+You may test a theory against the real homelab: run a short-lived test pod, query an app's database, call an API,
+read metrics or logs, or try a request against a running service. Cluster access is on the jump box
+(`ssh jakerobb@rpi5-1.lan`); NAS-side checks go through `ssh truenas-ops`. An app's own
+`<app>/.claude/skills/*/SKILL.md` (in its clone) says how to reach its data; read it before poking at that app.
+
+Make a best effort to avoid outages:
+
+- Prefer reads. Write only to things you created (a test pod in its own namespace, a scratch row you delete after), and
+  clean them up before the run ends.
+- Don't restart, scale, drain, patch, or delete anything you didn't create, and don't change config, secrets, or
+  storage. A fix is the todo item's job, not this routine's.
+- Keep load small: no load tests, and no queries that scan a whole large table when a `LIMIT` would do.
+
+If you cause an outage anyway, try the trivial fix first (delete your test pod, restart the pod you knocked over) and
+confirm the app is healthy again. If it isn't trivially fixable, stop the routine, change nothing more, and send this
+straight away (it's the same topic Alertmanager uses, and it pages Jake's phone):
+
+```bash
+curl -fsS -m 10 -H "Title: Improvement scout caused an outage" -H "Priority: 5" -H "Tags: warning" \
+  -d "Improvement-scout caused an outage in <app>." https://ntfy.jakerobb.org/homelab-alerts
+```
+
+Then put what you did, what broke, and what you tried at the top of the report, so the session has the context. If
+the push fails (ntfy is what broke, say), say so at the top of the report too.
+
+### The bar
 
 The bar for every finding: specific, verified, and worth doing. Point at the file and line. If you aren't sure it's a
 real problem after looking, drop it. Five weak findings are worse than one strong one.
