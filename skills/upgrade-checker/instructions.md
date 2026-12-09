@@ -77,10 +77,11 @@ Check the Talos version we run against the same fork tag too: if nodes are on di
 workers moved to v1.14.6 and the Pis stayed on v1.14.5), report it as drift to close, naming the version the Pis are waiting for and
 since when, and flag any difference beyond the patch number as a problem.
 
-Finally, review the future items: docs/todo/future/, one file per item, listed in its README.md. Every item gets a real
+Finally, review the future items: docs/todo/future/, one file per item, most of them listed in its README.md. Every item gets a real
 look; do not triage by title or by date alone.
 
-- **Read every item file in full**, not just the README's list. If any output shows a "truncated" marker, re-read that
+- **Read every item file in the directory in full**, not just the ones the README lists: an item can be missing from the
+  list. If any output shows a "truncated" marker, re-read that
   file in chunks. In the report, state how many items you reviewed, and list any you could not read.
 - **Items with a date** ("on or after YYYY-MM-DD"): unblocked if the date has passed and nothing in the item's own
   conditions says otherwise.
@@ -96,8 +97,9 @@ look; do not triage by title or by date alone.
 
 Move unblocked items to docs/todo/ready/ (done items to docs/todo/done/), and tell me exactly what you moved and why.
 Moving an item means `git mv` of its file, then moving its line from the old directory's README.md list to the new
-one's (ready/ is in rough priority order, so place it accordingly; done/ has the newest at the top), and fixing relative links
-that point at it. Separately, list any upstream activity worth my attention on items that stay in future/.
+one's (ready/ is in rough priority order, so place it accordingly; done/ has the newest at the top; if the item wasn't
+listed, add a line for it), and fixing relative links that point at it. Don't edit `docs-site/mkdocs.yml`: the docs
+site builds each todo directory's nav from its files and README list. Separately, list any upstream activity worth my attention on items that stay in future/.
 
 Then run the watching items: docs/todo/watching/, the fixed problems we're watching for a recurrence, one file per
 entry. Every entry gets its check run, every time, with no sampling and no skipping entries that were fine yesterday.

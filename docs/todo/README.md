@@ -1,7 +1,8 @@
 # To do
 
 The homelab's todo list, one item per file, in a directory per status. Move an item between directories as its status
-changes (`git mv`), and keep each directory's README.md list in step.
+changes (`git mv`), and keep each directory's README.md list in step. The docs site builds each directory's nav from its
+files, in README order, so a new item shows up there even before it's added to the list.
 
 - [Ready](ready/README.md): items available to be worked, in rough priority order.
 - [Future](future/README.md): items blocked by something outside our control.

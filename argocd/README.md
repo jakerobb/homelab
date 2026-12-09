@@ -3190,7 +3190,8 @@ Deployed as [`apps/unbound/`](apps/unbound/application.yaml) →
 - **CI checks every PR.** The `Docs site` step in
   [`lint.yml`](../.github/workflows/lint.yml) runs the same build with
   `--strict`, so a broken link, a bad `#anchor`, or a new Markdown file
-  missing from `nav:` in `mkdocs.yml` fails the PR. CI builds with the PyPI
+  missing from `nav:` in `mkdocs.yml` fails the PR (todo items excepted:
+  their nav entries are generated). CI builds with the PyPI
   package pinned in `docs-site/requirements.txt`. Renovate groups it with the
   builder image so the two stay on the same version.
 - **Auth:** Authelia forward-auth (`ExternalAuth` filter), like SearXNG.
@@ -3200,7 +3201,8 @@ Deployed as [`apps/unbound/`](apps/unbound/application.yaml) →
 - **No persistent storage.** A new pod clones and builds from scratch in
   about 10 seconds, and isn't Ready until `/index.html` exists.
 - **Adding a page:** write the Markdown file anywhere in the repo and add it
-  to `nav:` in `docs-site/mkdocs.yml`. To preview locally, see
+  to `nav:` in `docs-site/mkdocs.yml` (unless it's a todo item, whose nav
+  entry is generated). To preview locally, see
   [`docs-site/README.md`](../docs-site/README.md).
 
 ## LAN routes: replacing Caddy (added 2026-09-29)

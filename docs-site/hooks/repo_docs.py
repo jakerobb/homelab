@@ -15,6 +15,13 @@ It also adapts GitHub-flavored Markdown to what Python-Markdown expects:
   the parent item's content column (2 spaces under `- `), but
   Python-Markdown needs 4, so the repo's 2-space lists (and code fences
   inside them) would otherwise flatten or fall out of the list.
+
+It also fills in the nav for the todo directories, so a new item doesn't need
+a hand-written nav entry. In mkdocs.yml, a nav section whose first entry is
+`Overview: docs/todo/<dir>/README.md` gets one entry per Markdown file in that
+directory: first the files the README links to, in the README's order and
+with its link text as the title, then any other files, by title, using each
+file's first `# ` heading.
 """
 
 import os
@@ -33,6 +40,9 @@ SKIP_DIRS = {"docs-site", "node_modules", "site"}
 # Markdown files that aren't documentation.
 SKIP_FILES = {"CLAUDE.md"}
 
+# Nav sections filled in from their directory (see on_config).
+AUTO_NAV_ROOT = "docs/todo/"
+
 INLINE_LINK = re.compile(r"(\]\()(<[^>]+>|[^)\s]+)")
 REF_LINK = re.compile(r"^(\s{0,3}\[[^\]]+\]:\s*)(\S+)", re.MULTILINE)
 FENCE = re.compile(r"^(\s*)(```|~~~)")
@@ -48,6 +58,59 @@ def _repo_markdown():
         for name in sorted(filenames):
             if name.endswith(".md") and name not in SKIP_FILES:
                 yield os.path.relpath(os.path.join(dirpath, name), REPO_ROOT)
+
+
+def _heading(path):
+    with open(os.path.join(REPO_ROOT, path), encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("# "):
+                return line[2:].strip()
+    return posixpath.splitext(posixpath.basename(path))[0]
+
+
+def _dir_entries(readme):
+    """Nav entries for the Markdown files beside `readme`, README order first."""
+    folder = posixpath.dirname(readme)
+    names = sorted(
+        n for n in os.listdir(os.path.join(REPO_ROOT, folder))
+        if n.endswith(".md") and n != "README.md"
+    )
+    with open(os.path.join(REPO_ROOT, readme), encoding="utf-8") as f:
+        text = f.read()
+    entries, seen = [], set()
+    for m in re.finditer(r"\[([^\]]+)\]\(([^)#\s]+)\)", text):
+        title, target = m.group(1), m.group(2)
+        if target in names and target not in seen:
+            seen.add(target)
+            entries.append({title: posixpath.join(folder, target)})
+    rest = [posixpath.join(folder, n) for n in names if n not in seen]
+    entries += sorted(({_heading(p): p} for p in rest), key=lambda e: next(iter(e)).lower())
+    return entries
+
+
+def _fill_nav(items):
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        for children in item.values():
+            if not isinstance(children, list):
+                continue
+            first = children[0] if children else None
+            overview = first.get("Overview") if isinstance(first, dict) else None
+            if (
+                isinstance(overview, str)
+                and overview.startswith(AUTO_NAV_ROOT)
+                and overview.endswith("/README.md")
+                and overview != AUTO_NAV_ROOT + "README.md"
+            ):
+                children[1:] = _dir_entries(overview)
+            else:
+                _fill_nav(children)
+
+
+def on_config(config):
+    _fill_nav(config["nav"] or [])
+    return config
 
 
 def on_files(files, config):
