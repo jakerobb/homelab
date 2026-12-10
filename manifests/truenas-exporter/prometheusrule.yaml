@@ -1,0 +1,113 @@
+# NAS pool alerts, through Alertmanager to ntfy like the rest. Until these,
+# truenas-exporter's metrics only fed Glance's NAS widget and SigNoz, and
+# nothing alerted on them.
+#
+# The `data` pool is a single SSD with no redundancy, and every NFS and iSCSI
+# volume in the cluster lives on it: the first sign of a failing disk, or of
+# the pool filling up, matters.
+#
+# The exporter drops every truenas_pool_* series when it can't query TrueNAS
+# (it only reports truenas_up 0), so NASPoolUnhealthy and NASPoolFilling go
+# quiet rather than fire while it's cut off. NASExporterCantReachTrueNAS is
+# what covers that gap; the chart's TargetDown covers the exporter pod itself.
+#
+# Each expression aggregates by (namespace, pool) so a restarted exporter pod
+# doesn't turn a firing alert into a new one, and keeps `namespace` for
+# Alertmanager's grouping and inhibit rules.
+#
+# Don't start a line in an annotation with a {{ template }}: Renovate strips
+# templates before parsing, which breaks a folded block's indentation and
+# silently drops the whole file from its scan (scripts/ci/check-renovate-parse.py
+# catches it).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: truenas-exporter
+  namespace: truenas-exporter
+spec:
+  groups:
+    - name: nas-pool
+      rules:
+        # Either signal on its own: TrueNAS can call an ONLINE pool unhealthy
+        # (read, write or checksum errors), and a status other than ONLINE
+        # (DEGRADED, FAULTED, SUSPENDED, ...) is never healthy. `or on` keeps
+        # it to one alert per pool when both are true. With a 60s scrape, 2m
+        # is a couple of samples: enough to skip one odd reading, short
+        # because nothing about this fixes itself.
+        - alert: NASPoolUnhealthy
+          expr: |
+            max by (namespace, pool) (truenas_pool_healthy == 0)
+            or on (namespace, pool)
+            max by (namespace, pool) (truenas_pool_status{status!="ONLINE"})
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: The NAS's {{ $labels.pool }} pool is unhealthy.
+            description: >-
+              TrueNAS reports the {{ $labels.pool }} pool as unhealthy.
+              Its ZFS status is {{ with query (printf "truenas_pool_status{pool='%s'}" $labels.pool) }}{{ . | first | label "status" }}{{ end }}.
+              It is a single disk with no redundancy and holds every NFS and
+              iSCSI volume in the cluster. Check Storage in the HexOS/TrueNAS
+              UI, or `ssh truenas-ops` and `zpool status -v {{ $labels.pool }}`,
+              and make sure the B2 Cloud Sync is current before touching
+              anything.
+        # Used fraction of the usable space, as the TrueNAS UI shows it:
+        # used / (used + available) on the pool's root dataset. It reaches 100%
+        # exactly when writes start failing, and it runs a little ahead of the
+        # raw allocation (truenas_pool_raw_*), because it counts zvol
+        # reservations and ZFS's slop space, so it's the conservative one.
+        # ZFS slows sharply past about 80%. Both rules share an alertname so
+        # the critical one inhibits the warning (see inhibit_rules in
+        # argocd/apps/kube-prometheus-stack/application.yaml).
+        - alert: NASPoolFilling
+          expr: |
+            max by (namespace, pool) (
+              truenas_pool_used_bytes / (truenas_pool_used_bytes + truenas_pool_available_bytes)
+            ) > 0.8
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: The NAS's {{ $labels.pool }} pool is over 80% full.
+            description: >-
+              The {{ $labels.pool }} pool is {{ $value | humanizePercentage }}
+              full. ZFS slows down sharply past about 80%, and writes fail at
+              100%, which would take down every app with a volume on it.
+              Prometheus and ClickHouse (SigNoz) have the biggest volumes;
+              `kubectl get pv --sort-by=.spec.capacity.storage` lists the rest.
+        - alert: NASPoolFilling
+          expr: |
+            max by (namespace, pool) (
+              truenas_pool_used_bytes / (truenas_pool_used_bytes + truenas_pool_available_bytes)
+            ) > 0.9
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: The NAS's {{ $labels.pool }} pool is over 90% full.
+            description: >-
+              The {{ $labels.pool }} pool is {{ $value | humanizePercentage }}
+              full. Writes fail at 100%, which would take down every app with a
+              volume on it: free space now. Prometheus and ClickHouse (SigNoz)
+              have the biggest volumes; `kubectl get pv
+              --sort-by=.spec.capacity.storage` lists the rest.
+        # truenas_up 0 means the pod is serving but every query of the TrueNAS
+        # API fails: the NAS is down, the API key was revoked, or the
+        # certificate was regenerated so the pinned fingerprint no longer
+        # matches. 10m rides out a NAS reboot or update.
+        - alert: NASExporterCantReachTrueNAS
+          expr: max by (namespace) (truenas_up) == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: truenas-exporter can't query the NAS.
+            description: >-
+              Every query of the TrueNAS API has failed for 10 minutes, so the
+              NAS pool alerts can't fire. The reason is in the pod's log
+              (`kubectl -n truenas-exporter logs deploy/truenas-exporter`,
+              "collection failed"). A "certificate fingerprint mismatch" names
+              the new fingerprint: update TRUENAS_TLS_FINGERPRINT in
+              manifests/truenas-exporter/deployment.yaml. An authentication
+              error means the API key in 1Password was revoked or rotated.

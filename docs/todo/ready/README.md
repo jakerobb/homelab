@@ -4,7 +4,6 @@ Cluster-readiness backlog — each of these is its own effort, meant to be tackl
 This list is in roughly priority order.
 
 - [MacBook Pro host: finish the move to QEMU](macbook-pro-host-finish-the-move-to-qemu.md)
-- [Alert on the NAS pool's health and capacity](alert-on-the-nas-pools-health-and-capacity.md)
 - [Dual-stack cluster (IPv4 + IPv6)](dual-stack-cluster-ipv4-and-ipv6.md)
 - [Secrets rotation (external systems)](secrets-rotation-external-systems.md)
 - **Security hardening (from the 2026-10-04 review).** A read-only review of the repo, the cluster and rpi5-1 found a solid baseline (Authelia default-deny with two-factor, pinned image tags, key-only SSH, protected `main`) and the gaps below. Each is its own small effort. What the review did *not* cover (UniFi's inter-VLAN firewall and any WAN port forwards, what Cloudflare exposes to the internet, Proxmox and TrueNAS/HexOS API exposure, and 2FA on the GitHub, 1Password, Cloudflare and UniFi accounts) still needs a separate look.
