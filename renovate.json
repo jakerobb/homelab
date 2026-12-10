@@ -74,6 +74,12 @@
       "groupName": "keystone"
     },
     {
+      "description": "NetworkOptimizer (manifests/network-optimizer/deployment.yaml) releases its app image and its speedtest image together under the same version tag. Bump both in one PR.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/ozark-connect/network-optimizer", "ghcr.io/ozark-connect/speedtest"],
+      "groupName": "network-optimizer"
+    },
+    {
       "description": "nginx's even minor versions are the stable line and odd ones are mainline. The docs site's nginx tracks stable only.",
       "matchDatasources": ["docker"],
       "matchPackageNames": [
