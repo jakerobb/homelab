@@ -1988,6 +1988,12 @@ deployed as [`apps/truenas-exporter/`](apps/truenas-exporter/application.yaml) â
   `truenas_pool_raw_*_bytes` (vdev capacity including parity), plus
   `truenas_pool_healthy`, `truenas_pool_status`, `truenas_up`. See the
   exporter's README for the full list.
+- **Alerts** (added 2026-12-10,
+  [`prometheusrule.yaml`](../manifests/truenas-exporter/prometheusrule.yaml)):
+  `NASPoolUnhealthy` (critical), `NASPoolFilling` (warning over 80% used,
+  critical over 90%) and `NASExporterCantReachTrueNAS` (warning). The pool
+  series disappear while TrueNAS can't be queried, so the last one is what
+  keeps the first two from going quietly blind.
 - **Secret:** a dedicated API key (its own, not shared with any dashboard): the `truenas-exporter-api-key` item in the
   `homelab-k8s` 1Password vault, synced by External Secrets Operator.
 
