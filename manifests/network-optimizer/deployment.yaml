@@ -83,7 +83,7 @@ spec:
         - name: network-optimizer
           # The migrated db was last opened by 2.9.0, so don't drop back to
           # 2.8.x.
-          image: ghcr.io/ozark-connect/network-optimizer:2.12.0@sha256:2af208fd5c06a7f5b69f729abcacb31c020ca9a46353ead575142d747477326d
+          image: ghcr.io/ozark-connect/network-optimizer:2.12.1@sha256:f909ca634ee037b5d4d41dd9f95e3e7081513e097247fb4eabd05eb417601f00
           imagePullPolicy: IfNotPresent
           env:
             - name: TZ
