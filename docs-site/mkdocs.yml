@@ -115,6 +115,7 @@ nav:
       - NAS offsite backup: docs/nas-offsite-backup.md
       - pv-janitor: manifests/pv-janitor/README.md
       - eso-restarter: manifests/eso-restarter/README.md
+      - Zigbee coordinator watchdog: docs/zigbee-coordinator-watchdog.md
       - Upgrade checker routine: skills/upgrade-checker/instructions.md
       - Rolling node change: skills/rolling-node-change/instructions.md
       - etcd restore drill: skills/etcd-restore-drill/instructions.md
