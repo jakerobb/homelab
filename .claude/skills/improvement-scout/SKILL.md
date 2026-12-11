@@ -1,11 +1,15 @@
+---
+name: improvement-scout
+description: The weekly improvement scout, run by the improvement-scout scheduled task. Finds bug fixes, performance, test, documentation and code-quality improvements across the five homelab repos and opens one todo-item PR per finding. Use only when that task or Jake asks for the improvement scout.
+effort: xhigh
+---
+
 # Improvement scout routine
 
-The instructions for the scheduled `improvement-scout` task (a Claude Code scheduled task on the Mac Studio, weekly on
-Thursdays at noon). The task's own prompt in `~/.claude/scheduled-tasks/improvement-scout/SKILL.md` is a short stub
-that reads this file from `origin/main`, so edit the routine here, via PR, not there. The text below is the prompt,
-addressed to Claude.
-
----
+The weekly improvement scout, run by the `improvement-scout` scheduled task on the Mac Studio (Thursdays at noon). The
+task puts `~/dev/homelab` on an up-to-date `main` and then invokes this skill, so edit the routine here, via PR. The
+frontmatter's `effort: xhigh` is why it's a skill: a scheduled task can't set effort itself. The text below is the
+prompt, addressed to Claude.
 
 Look for opportunities for improvement across the five homelab repos, write each one up as a todo item in its own
 repository, and open one PR per item. You find and describe work; you don't do it. No PR from this routine changes code,

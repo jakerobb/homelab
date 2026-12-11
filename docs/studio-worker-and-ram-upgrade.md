@@ -58,7 +58,7 @@ kubectl get deploy,sts -A -o json | jq -r '.items[] | select(.spec.template.spec
 ```
 
 - Confirm the baseline: all 7 nodes `Ready`, only `Watchdog` firing, no Argo app OutOfSync or Degraded (the
-  [rolling node change](../skills/rolling-node-change/instructions.md) checklist).
+  [rolling node change](../.claude/skills/rolling-node-change/SKILL.md) checklist).
 
 ### 1.2 Drain and remove `talos-worker-2`
 

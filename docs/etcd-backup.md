@@ -179,7 +179,7 @@ rather than assuming). A backup that's never restored isn't really a
 backup — this drill is what turns "we have snapshots" into "we know they
 work." The quarterly drill runs automatically on the first Saturday of March, June,
 September and December (a scheduled Claude task on the Mac Studio); its instructions are
-[`../skills/etcd-restore-drill/instructions.md`](../skills/etcd-restore-drill/instructions.md).
+[`../.claude/skills/etcd-restore-drill/SKILL.md`](../.claude/skills/etcd-restore-drill/SKILL.md).
 
 ## Deploying the script + cron job (on rpi5-1)
 

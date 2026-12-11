@@ -1,9 +1,24 @@
+---
+name: rolling-node-change
+description: Change cluster nodes one at a time without losing the cluster. Covers a Talos OS upgrade, a Kubernetes or kubelet bump, a schematic change, or a reboot of a host that carries nodes.
+disable-model-invocation: true
+---
+
 # Rolling node change
 
 How to change nodes one at a time without losing the cluster: a Talos OS upgrade, a Kubernetes or kubelet bump, a
-schematic change, or a reboot of a host that carries nodes (Proxmox, the MacBook Pro, the Mac Studio). Invoke by hand; it is not
-scheduled. This file is written to Claude as instructions and is also the human runbook. Node-type specifics live in
-[`../../talos/README.md`](../../talos/README.md), linked below; don't copy them here.
+schematic change, or a reboot of a host that carries nodes (Proxmox, the MacBook Pro, the Mac Studio). Only Jake
+invokes it, with `/rolling-node-change`; it is not scheduled. This file is written to Claude as instructions and is also
+the human runbook. Node-type specifics live in [`../../../talos/README.md`](../../../talos/README.md), linked below;
+don't copy them here.
+
+## Before anything else: be on main
+
+First: check that `/Users/jakerobb/dev/homelab` is on `main`, with a clean working tree, and up to date with
+`origin/main`. Run `git -C /Users/jakerobb/dev/homelab fetch origin main`, then `git -C /Users/jakerobb/dev/homelab
+status -sb`: its first line must be exactly `## main...origin/main`, with no `[ahead …]` or `[behind …]`, and nothing
+after it. If any of that isn't true, stop: tell Jake what you found, and do nothing else. This skill runs as it is in
+the checkout, so it has to be the merged version.
 
 Run `kubectl`/`talosctl` on the jump box (`ssh jakerobb@rpi5-1.lan`). Cluster state changes (drain, patch, upgrade) are
 what the user asked for when they invoke this skill, but confirm the target version and node order first, and stop on
@@ -15,7 +30,7 @@ any unexpected result instead of pressing on.
 2. Control-plane work: take an etcd snapshot first (`~/bin/etcd-snapshot-backup.sh`). Never take two control planes
    down at once; quorum is 2 of 3.
 3. MacBook Pro worker involved: check host disk first (`ssh jakerobb@192.168.102.9 df -h /`). A full host disk has
-   frozen the VM before (see [`../../docs/utm-talos-worker.md`](../../docs/utm-talos-worker.md)).
+   frozen the VM before (see [`../../../docs/utm-talos-worker.md`](../../../docs/utm-talos-worker.md)).
 4. Pick the order: **control planes first**, strictly one at a time, then workers. The API server must be at least as
    new as the kubelets and a lost control plane costs only redundancy, where a lost worker costs capacity. While a
    control plane is down there is no etcd fault tolerance left (2 of 3 is quorum), so don't touch anything else that
@@ -61,7 +76,7 @@ Use the node's own schematic (the standard one on worker-1/3 and worker-studio, 
 "server version is older than client version" warning on not-yet-upgraded nodes is expected after the `talosctl` update.
 
 **Talos OS upgrade, Pi control planes.** Never use the fork's plain tag: the combined-image recipe and U-Boot patch in
-[`../../talos/README.md`](../../talos/README.md#full-sequence-per-node) is required until upstream carries the fix. Do not
+[`../../../talos/README.md`](../../../talos/README.md#full-sequence-per-node) is required until upstream carries the fix. Do not
 patch `.machine.install.image` on these nodes (explained in that README).
 
 **Talos OS upgrade, `talos-worker-studio`.** Pass `-- --reboot-mode powercycle` to `upgrade-node.sh` so the guest skips
@@ -69,13 +84,13 @@ kexec (the node also sets `kernel.kexec_load_disabled`, so any reboot skips it; 
 QEMU `-no-reboot`, so the guest's reset makes QEMU exit and launchd starts it fresh, a ~40 s cold boot. Before the
 first upgrade after changing `run-vm.sh`, re-run `scripts/studio-worker/install.sh` on the Studio and test with a plain
 `talosctl reboot` (drain first). If QEMU hangs anyway, run `sudo -n /usr/local/sbin/talos-vm-kick` on the Studio (see
-[`../../docs/studio-worker-and-ram-upgrade.md`](../../docs/studio-worker-and-ram-upgrade.md#restarting-a-wedged-vm)).
+[`../../../docs/studio-worker-and-ram-upgrade.md`](../../../docs/studio-worker-and-ram-upgrade.md#restarting-a-wedged-vm)).
 
 **Host reboot (Proxmox, MBP, Mac Studio).** Drain the nodes it carries first; afterwards check for silently read-only iSCSI volumes
-(see [`../../docs/troubleshooting.md`](../../docs/troubleshooting.md)). The Studio runs FileVault: an Apple-menu Restart
+(see [`../../../docs/troubleshooting.md`](../../../docs/troubleshooting.md)). The Studio runs FileVault: an Apple-menu Restart
 needs nothing more, but a shutdown or power loss waits at the unlock screen until someone SSHes in with the account
 password, and the node only rejoins after that (see
-[`../../docs/studio-worker-and-ram-upgrade.md`](../../docs/studio-worker-and-ram-upgrade.md#rebooting-the-studio)).
+[`../../../docs/studio-worker-and-ram-upgrade.md`](../../../docs/studio-worker-and-ram-upgrade.md#rebooting-the-studio)).
 
 ## Verify each node before starting the next
 
