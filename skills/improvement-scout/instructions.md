@@ -1,9 +1,11 @@
 # Improvement scout routine
 
 The instructions for the scheduled `improvement-scout` task (a Claude Code scheduled task on the Mac Studio, weekly on
-Thursdays at noon). The task's own prompt in `~/.claude/scheduled-tasks/improvement-scout/SKILL.md` is a short stub
-that reads this file from `origin/main`, so edit the routine here, via PR, not there. The text below is the prompt,
-addressed to Claude.
+Thursdays at noon, in `~/dev/homelab`). The task's own prompt in `~/.claude/scheduled-tasks/improvement-scout/SKILL.md`
+only invokes the [`improvement-scout` skill](../../.claude/skills/improvement-scout/SKILL.md). That skill sets the run's
+effort to `xhigh` in its frontmatter, which a scheduled task can't set itself, and then reads this file from
+`origin/main`. So edit the routine here, via PR, not in either of those. The text below is the prompt, addressed to
+Claude.
 
 ---
 
