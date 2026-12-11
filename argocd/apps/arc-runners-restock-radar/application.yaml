@@ -78,7 +78,7 @@ spec:
                   # downloads it (once, into the cache volume). Bumped in
                   # lockstep by Renovate: keep the two pins on the same tag.
                   # renovate: datasource=docker depName=ghcr.io/jakerobb/homelab-arc-runner
-                  image: ghcr.io/jakerobb/homelab-arc-runner:1.97@sha256:00e1740d53d07abd9f12f149225ff4049b5f8ad66d2b4cee0bd040b34a58263b
+                  image: ghcr.io/jakerobb/homelab-arc-runner:1.99@sha256:3710e2ab4f7bd128f8443ffe29010f928663ec74857323604fedb5150a4e052c
                   command: ["/home/runner/run.sh"]
                   env:
                     # The runner derives RUNNER_TOOL_CACHE from this; setup-go
