@@ -2,12 +2,12 @@
 
 ## Current state
 
-_(as of 2026-12-04)_
+_(as of 2026-12-11)_
 
 - **Talos v1.14.7** on the three Image Factory workers (`talos-worker-1`, `talos-worker-mbp`, `talos-worker-studio`); **v1.14.5** on the four
   Pi 5 nodes (3 control planes and `talos-worker-3`). **Don't upgrade a Pi node with the fork's `v1.14.7-1` or
   `v1.14.7-2`:** both broke `talos-worker-3`'s boot, and the control planes are the same board (see "Pi 5: fork v1.14.7-1
-  breaks boot"). **Kubernetes v1.37.3**.
+  breaks boot"). **Kubernetes v1.37.4**.
   Upgrade procedure: [`../.claude/skills/rolling-node-change/SKILL.md`](../.claude/skills/rolling-node-change/SKILL.md).
 - 3-node control plane on Raspberry Pi 5 (4GB), already installed and working.
   Control planes use a **custom installer image**, `ghcr.io/yama6a/talos-raspberry-pi5:v1.14.5-1`,
@@ -1306,9 +1306,9 @@ decoupled name (the Mac Studio's worker is `talos-worker-studio`, named for its 
 - **NIC watchdog:** `nic-watchdog-mitigation.yaml` now selects `kubernetes.io/arch: arm64`, so it covers this node (same
   onboard NIC) as well as the control planes.
 - **Cilium L2:** it matches the generic `homelab-l2-announce` policy but not the 10G one (1GbE), like the MBP.
-- **Kubelet** matches the other nodes (v1.37.3). The jump box's `worker.yaml`, `worker-3.yaml` and `controlplane.yaml` pin it
-  too, and `upgrade-k8s` doesn't touch those files, so bump them by hand after each Kubernetes upgrade (see the
-  rolling-node-change skill).
+- **Kubelet** matches the other nodes (v1.37.4). The jump box's `worker.yaml`, `worker-3.yaml`, `worker-studio-full.yaml` and
+  `controlplane.yaml` pin it too, and `upgrade-k8s` doesn't touch those files, so bump them by hand after each
+  Kubernetes upgrade (see the rolling-node-change skill).
 - **Provisioning log:** built and test-booted in maintenance mode from the new Pi before the window, joined at
   15:08 on 2026-10-06, cordoned on registration, audited (all 74 cluster images have arm64 builds) and uncordoned the same day.
 
