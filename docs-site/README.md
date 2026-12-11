@@ -22,6 +22,10 @@ text as the title, then any others, by their `# ` heading. So a new todo file
 needs no `mkdocs.yml` change, and is on the site even before it's in its
 README list.
 
+Claude skills (`.claude/skills/<name>/SKILL.md`) are published too, at
+`skills/<name>/`, and need a nav entry like any other page. Nothing else under
+a hidden directory is.
+
 Write links the way GitHub expects them: relative paths, with `#anchors`
 from GitHub's heading slugs. They work in both places.
 

@@ -8,7 +8,7 @@ _(as of 2026-12-04)_
   Pi 5 nodes (3 control planes and `talos-worker-3`). **Don't upgrade a Pi node with the fork's `v1.14.7-1` or
   `v1.14.7-2`:** both broke `talos-worker-3`'s boot, and the control planes are the same board (see "Pi 5: fork v1.14.7-1
   breaks boot"). **Kubernetes v1.37.3**.
-  Upgrade procedure: [`../skills/rolling-node-change/instructions.md`](../skills/rolling-node-change/instructions.md).
+  Upgrade procedure: [`../.claude/skills/rolling-node-change/SKILL.md`](../.claude/skills/rolling-node-change/SKILL.md).
 - 3-node control plane on Raspberry Pi 5 (4GB), already installed and working.
   Control planes use a **custom installer image**, `ghcr.io/yama6a/talos-raspberry-pi5:v1.14.5-1`,
   since stock Talos doesn't support the Pi5 directly (no NVMe-capable U-Boot in the official
@@ -449,7 +449,7 @@ fix the firmware remotely. The runnable scripts, including a read-only dry-run v
 ### Full sequence per node
 
 Control planes one at a time, with an `etcd-snapshot-backup.sh` run first. Checks after each node are in
-[`../skills/rolling-node-change/instructions.md`](../skills/rolling-node-change/instructions.md).
+[`../.claude/skills/rolling-node-change/SKILL.md`](../.claude/skills/rolling-node-change/SKILL.md).
 
 0. **Check that the target tag is known good** (see "Pi 5: fork v1.14.7-1 breaks boot"), **and that the ESP is big enough:** `talos/tools/upgrade/check-esp.sh <node-ip>` (see "ESP size" below). Never upgrade a
    node that fails it.

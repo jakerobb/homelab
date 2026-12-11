@@ -16,6 +16,10 @@ It also adapts GitHub-flavored Markdown to what Python-Markdown expects:
   Python-Markdown needs 4, so the repo's 2-space lists (and code fences
   inside them) would otherwise flatten or fall out of the list.
 
+Claude skills in .claude/skills/<name>/SKILL.md are published too, at
+skills/<name>/, though every other hidden directory is skipped. MkDocs drops
+their YAML frontmatter.
+
 It also fills in the nav for the todo directories, so a new item doesn't need
 a hand-written nav entry. In mkdocs.yml, a nav section whose first entry is
 `Overview: docs/todo/<dir>/README.md` gets one entry per Markdown file in that
@@ -28,7 +32,7 @@ import os
 import posixpath
 import re
 
-from mkdocs.structure.files import File
+from mkdocs.structure.files import File, InclusionLevel
 
 # Repo root, relative to this file (docs-site/hooks/).
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -39,6 +43,9 @@ SKIP_DIRS = {"docs-site", "node_modules", "site"}
 
 # Markdown files that aren't documentation.
 SKIP_FILES = {"CLAUDE.md"}
+
+# Claude skills, published at skills/<name>/ (see on_files).
+SKILLS_DIR = os.path.join(".claude", "skills")
 
 # Nav sections filled in from their directory (see on_config).
 AUTO_NAV_ROOT = "docs/todo/"
@@ -113,7 +120,30 @@ def on_config(config):
     return config
 
 
+def _skills():
+    root = os.path.join(REPO_ROOT, SKILLS_DIR)
+    if not os.path.isdir(root):
+        return
+    for name in sorted(os.listdir(root)):
+        if os.path.isfile(os.path.join(root, name, "SKILL.md")):
+            yield name
+
+
 def on_files(files, config):
+    for name in _skills():
+        dest = f"skills/{name}/index.html" if config["use_directory_urls"] else f"skills/{name}.html"
+        files.append(
+            File(
+                posixpath.join(".claude", "skills", name, "SKILL.md"),
+                src_dir=REPO_ROOT,
+                dest_dir=config["site_dir"],
+                use_directory_urls=config["use_directory_urls"],
+                dest_uri=dest,
+                # MkDocs excludes dot-paths by default, but only files whose
+                # inclusion is still undefined.
+                inclusion=InclusionLevel.INCLUDED,
+            )
+        )
     for path in _repo_markdown():
         files.append(
             File(

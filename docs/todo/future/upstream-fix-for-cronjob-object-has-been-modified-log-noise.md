@@ -20,5 +20,5 @@ the first release that has it (the PR's milestone, or `git tag --contains <merge
 Kubernetes version, confirm the controller-manager logs no longer show the conflict
 (`kubectl -n kube-system logs <kube-controller-manager pod> --since=24h | grep -c "Operation cannot be fulfilled on cronjobs"`
 should be 0), then remove the CronJob entry from the known-noise list in
-[`../../../skills/upgrade-checker/instructions.md`](../../../skills/upgrade-checker/instructions.md) and delete this item. No target
+[`../../../.claude/skills/upgrade-checker/SKILL.md`](../../../.claude/skills/upgrade-checker/SKILL.md) and delete this item. No target
 date; this depends on upstream.

@@ -1,12 +1,27 @@
+---
+name: etcd-restore-drill
+description: The quarterly etcd disaster-recovery drill. Wipes and restores production etcd on all three control planes. Destructive.
+disable-model-invocation: true
+---
+
 # etcd restore drill
 
-The instructions for the scheduled `quarterly-etcd-restore-drill` task (a Claude Code scheduled task on the Mac Studio).
-The task's own prompt in `~/.claude/scheduled-tasks/quarterly-etcd-restore-drill/SKILL.md` holds only the timing check
-(fire on the first Saturday of March, June, September and December, otherwise do nothing) and then reads this file from
-`origin/main`, so edit the drill here, via PR, not there. The runbook it follows is the "Restore" section of
-[`../../docs/etcd-backup.md`](../../docs/etcd-backup.md#restore). The text below is the prompt, addressed to Claude.
+The quarterly etcd restore drill. The `quarterly-etcd-restore-drill` scheduled task on the Mac Studio runs it on the
+first Saturday of March, June, September and December: the task's prompt holds only that timing check, then reads this
+file from `origin/main`. (Only Jake can invoke this skill, with `/etcd-restore-drill`, so the task reads the file
+instead.) Edit the drill here, via PR. The runbook it follows is the "Restore" section of
+[`../../../docs/etcd-backup.md`](../../../docs/etcd-backup.md#restore). The text below is the prompt, addressed to Claude.
 
----
+## Before anything else: be on main
+
+If Jake invoked this by hand (with `/etcd-restore-drill`, not from the scheduled task): check that
+`/Users/jakerobb/dev/homelab` is on `main`, with a clean working tree, and up to date with `origin/main`. Run `git -C
+/Users/jakerobb/dev/homelab fetch origin main`, then `git -C /Users/jakerobb/dev/homelab status -sb`: its first line
+must be exactly `## main...origin/main`, with no `[ahead …]` or `[behind …]`, and nothing after it. If any of that isn't
+true, stop: tell Jake what you found, and do nothing else. This skill runs as it is in the checkout, so it has to be the
+merged version.
+
+A scheduled run skips this check: it read this file from `origin/main`, and step 1 puts the checkout on `main`.
 
 You are running the quarterly etcd disaster-recovery drill for Jake's homelab Kubernetes cluster (Talos, 3-node Raspberry Pi5 control plane plus several workers). This is a genuinely destructive test against PRODUCTION infrastructure, running fully unattended. Follow this procedure precisely — do not improvise, and abort with a clear failure report at any checkpoint that looks abnormal rather than trying to creatively work around it. Do not commit or push anything to git.
 

@@ -1,10 +1,13 @@
+---
+name: upgrade-checker
+description: The daily homelab health and upgrade check, run by the health-and-upgrade-checker scheduled task. Hunts for silent failures across the cluster, rpi5-1 and the NAS, reports available upgrades, and reviews the todo future/ and watching/ items. Use only when that task or Jake asks for the upgrade checker.
+---
+
 # Upgrade checker routine
 
-The instructions for the scheduled `upgrade-checker` task (a Claude Code scheduled task on Jake's Mac). The task's own
-prompt in `~/.claude/scheduled-tasks/upgrade-checker/SKILL.md` is a short stub that reads this file from `origin/main`,
-so edit the routine here, via PR, not there. The text below is the prompt, addressed to Claude.
-
----
+The daily health and upgrade check, run by the `health-and-upgrade-checker` scheduled task on the Mac Studio. The task
+puts `~/dev/homelab` on an up-to-date `main` and then invokes this skill, so edit the routine here, via PR. The text
+below is the prompt, addressed to Claude.
 
 Evaluate the stack and look for issues. Pick the single most-concerning issue (assuming you find any) and draft a solution. Many real failures here are *silent* -- something reports healthy while quietly not working -- so don't stop at "is anything crash-looping," check these too:
 
@@ -71,7 +74,7 @@ version that the `yama6a/talos-raspberry-pi5` fork has built. Before suggesting 
 (`gh release list -R siderolabs/talos --exclude-pre-releases`) and check that the fork has a tag for that version
 (`gh api repos/yama6a/talos-raspberry-pi5/tags --jq '.[].name'`, tags look like `v1.14.5-5`; match the `vX.Y.Z` prefix).
 - **Fork tag exists:** report the upgrade (section 3), as a full cluster upgrade per
-  [`../rolling-node-change/instructions.md`](../rolling-node-change/instructions.md).
+  [`../rolling-node-change/SKILL.md`](../rolling-node-change/SKILL.md).
 - **No fork tag yet:** don't suggest the upgrade, and don't mention it unless the next bullet applies. (The Image Factory workers
   would have to wait too: the cluster stays on one Talos version.)
 - **No fork tag and the upstream release is a month old or more** (check its `published_at`): tell me, near the top of the report. That

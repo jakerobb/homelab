@@ -14,5 +14,5 @@ release that has it (the PR's milestone, or `git tag --contains <merge commit>`)
 version, confirm none of the three logs the message
 (`kubectl -n kube-system logs <pod> | grep -c "The manifest file is empty"` should be 0 for each), then remove its entry
 from the known-noise list in
-[`../../../skills/upgrade-checker/instructions.md`](../../../skills/upgrade-checker/instructions.md) and delete this item.
+[`../../../.claude/skills/upgrade-checker/SKILL.md`](../../../.claude/skills/upgrade-checker/SKILL.md) and delete this item.
 No target date; this depends on upstream.
