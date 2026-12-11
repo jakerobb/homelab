@@ -44,7 +44,8 @@ any unexpected result instead of pressing on.
 
 **Kubernetes version (whole cluster).** `talosctl upgrade-k8s --to <version>` from the jump box. It rewrites the live
 nodes, not the machine-config files on disk, so afterwards bump `machine.kubelet.image` (and any other pinned version)
-in `~/talos/homelab/controlplane.yaml`, `worker.yaml` and `worker-3.yaml`, keeping dated `.bak-` copies, and run
+in `~/talos/homelab/controlplane.yaml` (its kubelet and the three control-plane component images), `worker.yaml`,
+`worker-3.yaml` and `worker-studio-full.yaml`, keeping dated `.bak-` copies, and run
 `talosctl validate --config <file> --mode metal`.
 
 **Kubelet on one node.** Cordon, drain (`kubectl drain <node> --ignore-daemonsets --delete-emptydir-data`), then patch
