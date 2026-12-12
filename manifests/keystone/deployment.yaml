@@ -80,7 +80,7 @@ spec:
         # pg_hba.conf that allows `postgres` only from localhost and `unifi-protect` only
         # from KEYSTONE_CONTROLLER_IP over TLS. Protect reaches it at 192.168.39.4:5432.
         - name: postgres
-          image: ghcr.io/seearms/keystone-postgres:0.1.13@sha256:d98209a375eb0f38d715964ef67ca4eb85b4f54c63a7a99f3fe1a6912f726dd0
+          image: ghcr.io/seearms/keystone-postgres:0.1.14@sha256:9979b9b2d497f2faceab7928667d4898c66268d7c9d469dab0f0d1f9e77de240
           restartPolicy: Always
           env:
             - name: POSTGRES_USER
@@ -136,7 +136,7 @@ spec:
         - name: keystone
           # Keep both images on the same release (renovate.json groups them). Plain version tags
           # only: the -cuda and -intel variants are for hosts with those accelerators.
-          image: ghcr.io/seearms/keystone:0.1.13@sha256:bc96b599ea4b9e6ca91b141a6a89d522f4a46bf9b67f70a994ac303da2e96c63
+          image: ghcr.io/seearms/keystone:0.1.14@sha256:e5fb0b6db46cfa6dd9064800c57fd0b9f931ec61349cf1d1af15da990cb7d043
           env:
             - name: KEYSTONE_CONFIG
               value: /config/config.yaml
