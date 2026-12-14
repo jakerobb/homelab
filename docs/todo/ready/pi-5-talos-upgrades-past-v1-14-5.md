@@ -16,9 +16,17 @@ suggests building with `CONFIG_MISC_RP1` off, and offers to test such a build. O
 reports that a clean NVMe install on a Pi 5 fails the same way. The maintainer hasn't replied, the issue is still
 open with no labels, and `v1.14.7-2` is still the fork's latest release.
 
-**To check:** `gh issue view 74 -R yama6a/talos-raspberry-pi5 --comments` and
-`gh release list -R yama6a/talos-raspberry-pi5 --limit 5`. A rebuild alone isn't enough (`-2` was one, and failed): wait
-for a release that says it fixes the RP1 boot reset, for example by disabling `CONFIG_MISC_RP1`. Before trying one, check
-its kernel config: extract `usr/install/arm64/vmlinuz.efi` from the image and read the embedded config (the README
-section says how it was done). Then try it on `talos-worker-3` first, with a Pi OS SD card and the JetKVM at hand,
-before any control plane (take an etcd snapshot before those). No target date; this depends on upstream.
+**Unblocked 2026-12-14:** the maintainer replied on #74 (2026-12-13), agreed with the diagnosis, and merged
+[yama6a/talos-raspberry-pi5#77](https://github.com/yama6a/talos-raspberry-pi5/pull/77) ("Turn off the mainline RP1
+driver that boot-loops Pi 5 on 6.18.65+"), which also makes the build fail if a later change turns `CONFIG_MISC_RP1`
+back on. The fix shipped in
+[`v1.14.8-2`](https://github.com/yama6a/talos-raspberry-pi5/releases/tag/v1.14.8-2) (2026-12-13, Talos v1.14.8, kernel
+6.18.67). `v1.14.8-1`, the same day, doesn't have it. #74 itself was still open on 2026-12-14. Upstream Talos v1.14.8
+came out on 2026-12-09, so this is a full cluster upgrade to v1.14.8, per
+[`../../../.claude/skills/rolling-node-change/SKILL.md`](../../../.claude/skills/rolling-node-change/SKILL.md).
+
+**Next:** before trying `v1.14.8-2`, check its kernel config: extract `usr/install/arm64/vmlinuz.efi` from the image
+and confirm `CONFIG_MISC_RP1` is not set (the README section says how it was done). Then try it on `talos-worker-3`
+first, with a Pi OS SD card and the JetKVM at hand, before any control plane (take an etcd snapshot before those).
+Once the Pis boot it, move the amd64 workers to v1.14.8 too, so the whole cluster is on one version, and update the
+"leave every Pi 5 node on v1.14.5" note in the talos README.
