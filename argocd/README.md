@@ -2164,11 +2164,13 @@ ChangeDetection's and Browserless's store watches (ChangeDetection itself moved 
 - **Metrics and alerts.** `/metrics` is scraped by a ServiceMonitor, federated
   into SigNoz (`{job="restock-radar"}` in `apps/signoz/application.yaml`), and
   [`../terraform/signoz/alert-restock-radar.tf`](../terraform/signoz/alert-restock-radar.tf)
-  raises four alerts through the ntfy-alertmanager channel:
+  raises five alerts through the ntfy-alertmanager channel:
   "Restock Radar stalled" (no fetch has succeeded for an hour, or the metric
   has been missing for 30 minutes), "notifications stuck" (detected changes
   undelivered for 30 minutes), "notification rejected" (ntfy refused one for
-  good, so it was dropped) and "backup stale" (no backup in 36 hours).
+  good, so it was dropped), "backup stale" (no backup in 36 hours) and
+  "publish stale" (no publish of the public site in an hour, once publishing
+  is on).
   `restock_radar_fetches_total{result}` says whether a stall was the store
   blocking us (`blocked`), its JSON changing (`schema`), or something else.
 - **Backups.** Products added in the UI exist only in the database, so the app
@@ -2238,6 +2240,42 @@ kubectl -n restock-radar scale deploy/restock-radar --replicas=1
   the tag and the digest. It needs `maxMajorIncrement: 0` for `jakerobb/*`
   images in `renovate.json`, or it skips the timestamp tags as implausibly large
   version jumps.
+- **Public site (being set up).** The app publishes a static snapshot of its
+  read API to Cloudflare R2 after every poll and edit, and Cloudflare serves it
+  at `restock-radar.dev`, so the public never reaches the LAN (the app's
+  `docs/static-publish-plan.md`). The buckets, hostnames, Cache Rule, headers
+  and CORS are [`../terraform/cloudflare/restock-radar-dev.tf`](../terraform/cloudflare/restock-radar-dev.tf).
+  The app's side is the `publish:` block in `config.yaml`, with its keys from
+  the `restock-radar-r2` Secret
+  ([`../manifests/external-secrets-config/restock-radar.yaml`](../manifests/external-secrets-config/restock-radar.yaml)).
+  - **Keys.** In the Cloudflare dashboard, R2 → Manage API tokens → Create
+    Account API token: Object Read & Write, applied to the `restock-radar` and
+    `restock-radar-preview` buckets only, no expiry. Put its Access Key ID and
+    Secret Access Key in a 1Password item `restock-radar-r2`, fields
+    `access-key-id` and `secret-access-key`, then restart the pod so it reads
+    them (`kubectl -n restock-radar rollout restart deploy/restock-radar`).
+  - **Preview check.** With the block still pointed at `restock-radar-preview`
+    and `enabled: false`, publish once from the pod and look at the result
+    (all on rpi5-1):
+
+```bash
+kubectl -n restock-radar exec deploy/restock-radar -- /restock-radar snapshot --to-bucket
+curl -sI https://preview.restock-radar.dev/latest.json        # Cache-Control: public, max-age=30
+curl -s https://preview.restock-radar.dev/latest.json          # names snap/<id>/index.json
+curl -sI -H 'Accept-Encoding: zstd, br, gzip' "https://preview.restock-radar.dev/$(curl -s https://preview.restock-radar.dev/latest.json | jq -r .index)"
+curl -s https://preview.restock-radar.dev/api/probe            # the probe Worker's JSON, or R2's 404
+```
+
+  - **What to look for.** The index's headers carry `immutable`, a
+    `Content-Encoding`, the security headers, and `cf-cache-status: HIT` on a
+    second request. A request with `-H 'Origin: capacitor://localhost'` gets
+    `Access-Control-Allow-Origin` back. And whether `/api/probe` reached the
+    Worker: the subscriber service's address depends on it. Watch the pod's
+    memory while the snapshot runs (`kubectl -n restock-radar top pod`).
+  - **Going live.** Point `bucket` at `restock-radar`, set `public_base_url`
+    to `https://restock-radar.dev` and `enabled: true`. The server publishes
+    once a poll cycle finishes. The apex is attached to the bucket when
+    `restock_radar_live` in the Terraform is true, along with the public UI.
 
 ## NetworkOptimizer (migrated from Docker Compose, 2026-09-28)
 

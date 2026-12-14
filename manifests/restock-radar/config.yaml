@@ -33,6 +33,20 @@ backup_dir: /backups
 backup_interval: 24h
 backup_keep: 14
 
+# The public snapshot: after every poll, and after edits, the read API's public
+# data goes to Cloudflare R2 as static files, served at restock-radar.dev
+# (terraform/cloudflare/restock-radar-dev.tf). Keys come from the pod's env
+# (deployment.yaml). Pointed at the preview bucket and off until the check in
+# argocd/README.md's restock-radar section passes; then it moves to the
+# restock-radar bucket and is turned on.
+publish:
+  enabled: false
+  endpoint: https://4e35b6c65e8adaaac822176e1c8149e3.r2.cloudflarestorage.com
+  bucket: restock-radar-preview
+  public_base_url: https://preview.restock-radar.dev
+  access_key_id: ${R2_ACCESS_KEY_ID}
+  secret_access_key: ${R2_SECRET_ACCESS_KEY}
+
 # In-cluster ntfy, which has no auth configured (see argocd/README.md's ntfy
 # section), so there's no token.
 ntfy:
