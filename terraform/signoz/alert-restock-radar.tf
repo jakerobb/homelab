@@ -98,7 +98,7 @@ resource "signoz_rule" "restock_radar_stalled" {
   }
 }
 
-# Three more rules on restock-radar's delivery and backups, defined once here
+# Four more rules on restock-radar's delivery, backups and publishing, defined once here
 # and expanded below since they differ only in query, threshold and wording.
 # Same ntfy channel and `name` label as "Restock Radar stalled" above.
 #
@@ -112,8 +112,15 @@ resource "signoz_rule" "restock_radar_stalled" {
 #  - backup_stale: no successful database backup for 36 hours (they run every 24).
 #    The metric only exists once the app is configured with backup_dir, so this
 #    stays quiet until then, and the "stalled" rule above covers the app dying.
+#  - publish_stale: no successful publish of the public snapshot to R2 for an
+#    hour. The app publishes after every poll cycle (every 5 minutes) and after
+#    edits, retrying a failure within 15 minutes, so an hour is several failed
+#    retries; the public site keeps serving the last snapshot meanwhile. Like
+#    the backup metric, this one only exists once publish.enabled is set. After
+#    a restart the app publishes only once a poll cycle finishes, so a poller
+#    that can't reach the store trips this as well as "stalled".
 #
-# None of the three alerts on absent data: they ask about a metric the app emits
+# None of them alerts on absent data: they ask about a metric the app emits
 # only in some states, and a missing series is already the "stalled" rule's job.
 # That's the default, so alert_on_absent is left unset below, not set to false:
 # the provider stores false as null, and Terraform fails the apply with "Provider
@@ -146,6 +153,15 @@ locals {
       detail      = "Last successful backup was {{$value}} seconds ago. Check the restock-radar-backups volume and the pod's log for backup errors."
       query       = "time() - max(restock_radar_last_backup_timestamp_seconds)"
       target      = 129600
+      eval_window = "10m"
+    }
+    publish_stale = {
+      alert       = "Restock Radar publish stale"
+      description = "restock-radar hasn't published the public snapshot for over an hour (it publishes after every poll)."
+      summary     = "Restock Radar public site is out of date"
+      detail      = "Last successful publish was {{$value}} seconds ago; the public site still serves that snapshot. Check restock_radar_publishes_total by result, and the restock-radar pod's log for publish errors (R2 token, bucket, endpoint)."
+      query       = "time() - max(restock_radar_last_publish_timestamp_seconds)"
+      target      = 3600
       eval_window = "10m"
     }
   }
