@@ -11,11 +11,11 @@
 #
 # Two buckets:
 #   - restock-radar-preview, on preview.restock-radar.dev, for trying a publish
-#     end to end before anything goes live. /api/* there runs a probe Worker, to
-#     learn whether a Worker route runs in front of an R2 custom domain (the
-#     subscriber service will want /api/ on the same hostname).
+#     end to end before anything goes live. /api/* there runs a probe Worker,
+#     which showed that a Worker route runs in front of an R2 custom domain, so
+#     the subscriber service can have /api/ on the site's own hostname.
 #   - restock-radar, the site. It gets the apex only when restock_radar_live is
-#     true: after the preview check, along with the public UI (the plan's step 6).
+#     true, once the public UI has been checked on the preview hostname.
 locals {
   restock_radar_live = false
 
@@ -133,6 +133,31 @@ resource "cloudflare_ruleset" "restock_radar_headers" {
           "Cross-Origin-Opener-Policy"   = { operation = "set", value = "same-origin" }
           "Cross-Origin-Resource-Policy" = { operation = "set", value = "same-origin" }
           "Permissions-Policy"           = { operation = "set", value = "camera=(), microphone=(), geolocation=(), payment=()" }
+        }
+      }
+    }
+  ]
+}
+
+# R2 serves objects only, not even an index.html for /, and the UI's pages have
+# real paths (/p/us/<slug>, /plan). So a path without a file extension, outside
+# /api/, is answered with /index.html, the rule the LAN server's own UI handler
+# follows (internal/webui in the app), and a shared link or a reload opens the
+# page. Every page shares the one index.html, which the app publishes no-cache.
+resource "cloudflare_ruleset" "restock_radar_pages" {
+  zone_id = data.cloudflare_zone.restock_radar_dev.id
+  name    = "restock-radar pages"
+  kind    = "zone"
+  phase   = "http_request_transform"
+
+  rules = [
+    {
+      description = "Serve the UI's pages from index.html"
+      expression  = "http.request.uri.path.extension eq \"\" and not starts_with(http.request.uri.path, \"/api/\")"
+      action      = "rewrite"
+      action_parameters = {
+        uri = {
+          path = { value = "/index.html" }
         }
       }
     }
