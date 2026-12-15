@@ -36,14 +36,12 @@ backup_keep: 14
 # The public snapshot: after every poll, and after edits, the read API's public
 # data goes to Cloudflare R2 as static files, served at restock-radar.dev
 # (terraform/cloudflare/restock-radar-dev.tf). Keys come from the pod's env
-# (deployment.yaml). On, and pointed at the preview bucket, so the public UI
-# can be checked at preview.restock-radar.dev before going live; then it moves
-# to the restock-radar bucket (argocd/README.md's restock-radar section).
+# (deployment.yaml). See argocd/README.md's restock-radar section.
 publish:
   enabled: true
   endpoint: https://4e35b6c65e8adaaac822176e1c8149e3.r2.cloudflarestorage.com
-  bucket: restock-radar-preview
-  public_base_url: https://preview.restock-radar.dev
+  bucket: restock-radar
+  public_base_url: https://restock-radar.dev
   access_key_id: ${R2_ACCESS_KEY_ID}
   secret_access_key: ${R2_SECRET_ACCESS_KEY}
 

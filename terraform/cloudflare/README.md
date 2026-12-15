@@ -8,11 +8,11 @@ isn't in here: its records belong to external-dns and cert-manager (see
 
 - `parked.tf` — domains held but unused: no web records, and a "sends no mail" record
   set so nobody can spoof mail from them.
-- `restock-radar-dev.tf` — the public Restock Radar site: R2 buckets on
-  `restock-radar.dev` and `preview.restock-radar.dev`, a Cache Rule, security
-  headers, CORS, and a probe Worker on the preview hostname's `/api/*`. The zone was
-  made by Cloudflare's registrar, so it's read with a data source, not managed. The
-  deployment's side is in the restock-radar section of `argocd/README.md`.
+- `restock-radar-dev.tf` — the public Restock Radar site: its R2 bucket on
+  `restock-radar.dev` (and a preview bucket, detached), a Cache Rule, the page
+  rewrite, security headers and CORS. The zone was made by Cloudflare's
+  registrar, so it's read with a data source, not managed. The deployment's side
+  is in the restock-radar section of `argocd/README.md`.
 - `jakerobb.dev` — not yet; it moves last.
 
 ## Auth

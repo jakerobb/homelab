@@ -10,17 +10,19 @@
 # theirs).
 #
 # Two buckets:
-#   - restock-radar-preview, on preview.restock-radar.dev, for trying a publish
-#     end to end before anything goes live. /api/* there runs a probe Worker,
-#     which showed that a Worker route runs in front of an R2 custom domain, so
-#     the subscriber service can have /api/ on the site's own hostname.
-#   - restock-radar, the site. It gets the apex only when restock_radar_live is
-#     true, once the public UI has been checked on the preview hostname.
+#   - restock-radar, the site, on the apex while restock_radar_live is true.
+#     Setting it false takes the site down and leaves the bucket as it is.
+#   - restock-radar-preview, where the site was checked end to end before going
+#     live, on preview.restock-radar.dev. It's kept for trying a change the same
+#     way; attach puts it back on that hostname. Left attached, it would serve an
+#     ever older copy of the data in public. A probe Worker on its /api/* showed
+#     that a Worker route runs in front of an R2 custom domain, so the
+#     subscriber service can have /api/ on the site's own hostname.
 locals {
-  restock_radar_live = false
+  restock_radar_live = true
 
   restock_radar_buckets = {
-    preview = { name = "restock-radar-preview", domain = "preview.restock-radar.dev", attach = true }
+    preview = { name = "restock-radar-preview", domain = "preview.restock-radar.dev", attach = false }
     site    = { name = "restock-radar", domain = "restock-radar.dev", attach = local.restock_radar_live }
   }
 
@@ -162,34 +164,6 @@ resource "cloudflare_ruleset" "restock_radar_pages" {
       }
     }
   ]
-}
-
-# The probe answers /api/* on the preview hostname with its own name. If
-# https://preview.restock-radar.dev/api/probe returns that, a route runs in front
-# of an R2 custom domain and the subscriber service can live at /api/ on the
-# site's hostname; if it returns R2's 404, it needs its own (api.restock-radar.dev).
-resource "cloudflare_workers_script" "restock_radar_api_probe" {
-  account_id         = var.cloudflare_account_id
-  script_name        = "restock-radar-api-probe"
-  main_module        = "worker.js"
-  compatibility_date = "2026-12-01"
-  content            = <<-EOT
-    export default {
-      async fetch(request) {
-        const { pathname } = new URL(request.url);
-        return Response.json(
-          { worker: "restock-radar-api-probe", path: pathname },
-          { headers: { "Cache-Control": "no-store" } },
-        );
-      },
-    };
-  EOT
-}
-
-resource "cloudflare_workers_route" "restock_radar_api_probe" {
-  zone_id = data.cloudflare_zone.restock_radar_dev.id
-  pattern = "preview.restock-radar.dev/api/*"
-  script  = cloudflare_workers_script.restock_radar_api_probe.script_name
 }
 
 output "restock_radar_r2_endpoint" {

@@ -2240,15 +2240,17 @@ kubectl -n restock-radar scale deploy/restock-radar --replicas=1
   the tag and the digest. It needs `maxMajorIncrement: 0` for `jakerobb/*`
   images in `renovate.json`, or it skips the timestamp tags as implausibly large
   version jumps.
-- **Public site (being set up).** The app publishes a static snapshot of its
-  read API, and its public UI, to Cloudflare R2 after every poll and edit, and
-  Cloudflare serves it at `restock-radar.dev`, so the public never reaches the
-  LAN (the app's `docs/static-publish-plan.md`). The buckets, hostnames, Cache
-  Rule, page rewrite, headers and CORS are
+- **Public site.** The app publishes a static snapshot of its read API, and
+  its public UI, to Cloudflare R2 after every poll and edit, and Cloudflare
+  serves it at [`restock-radar.dev`](https://restock-radar.dev), so the public
+  never reaches the LAN (the app's `docs/static-publish-plan.md`). The bucket,
+  hostname, Cache Rule, page rewrite, headers and CORS are
   [`../terraform/cloudflare/restock-radar-dev.tf`](../terraform/cloudflare/restock-radar-dev.tf).
   The app's side is the `publish:` block in `config.yaml`, with its keys from
   the `restock-radar-r2` Secret
   ([`../manifests/external-secrets-config/restock-radar.yaml`](../manifests/external-secrets-config/restock-radar.yaml)).
+  If publishing stops, the site keeps serving the last snapshot, and SigNoz
+  alerts after an hour without a publish.
   - **Keys.** In the Cloudflare dashboard, R2 → Manage API tokens → Create
     Account API token: Object Read & Write, applied to the `restock-radar` and
     `restock-radar-preview` buckets only, limited to the home IP, no expiry.
@@ -2256,24 +2258,26 @@ kubectl -n restock-radar scale deploy/restock-radar --replicas=1
     `restock-radar-r2`, fields `access-key-id` and `secret-access-key`, then
     restart the pod so it reads them
     (`kubectl -n restock-radar rollout restart deploy/restock-radar`).
-  - **Preview (now).** Publishing is on and aimed at `restock-radar-preview`,
-    so `https://preview.restock-radar.dev` is the whole public site. The data
-    side passed its check in December 2026 (the app's plan records it). The UI
-    arrives with the first publish from an image that has it built in. To
-    check it, open the site and a product page by its own link (the rewrite),
-    and from rpi5-1:
+  - **Checking it.** Open the site and a product page by its own link, which
+    the page rewrite answers with `index.html`. From rpi5-1:
 
 ```bash
-curl -sI https://preview.restock-radar.dev/p/us/u7-iw   # 200, text/html, Cache-Control: no-cache
-curl -s https://preview.restock-radar.dev/latest.json    # a snapshot from the last few minutes
-kubectl -n restock-radar logs deploy/restock-radar --since=15m | grep -i publish
+curl -sI https://restock-radar.dev/p/us/u7-iw   # 200, text/html, Cache-Control: no-cache
+curl -s https://restock-radar.dev/latest.json    # a snapshot from the last few minutes
+kubectl -n restock-radar logs deploy/restock-radar --since=15m | grep -E 'published snapshot|publish failed'
 ```
 
-  - **Going live.** Point `bucket` at `restock-radar` and `public_base_url` at
-    `https://restock-radar.dev`, and set `restock_radar_live` in the Terraform
-    to true, which attaches the apex to that bucket. The server publishes
-    everything there once a poll cycle finishes. The probe Worker has answered
-    its question and can go then too.
+  - **The preview bucket.** The site was checked end to end on
+    `restock-radar-preview` at `preview.restock-radar.dev` before going live
+    (December 2026; the app's plan records what the check found). The bucket
+    is kept, detached, for trying a risky change the same way: set its
+    `attach` in the Terraform to true and point `config.yaml` at it, then back.
+    Cloudflare caches a 404 for a few minutes, and every page shares
+    `index.html`'s one cache entry, so a page opened before the first publish
+    to a bucket shows "Not Found" until that expires.
+  - **Taking it down.** `restock_radar_live = false` in the Terraform detaches
+    the domain; `enabled: false` in `config.yaml` stops publishing. Either
+    leaves the bucket as it is.
 
 ## NetworkOptimizer (migrated from Docker Compose, 2026-09-28)
 
