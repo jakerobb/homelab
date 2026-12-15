@@ -18,8 +18,18 @@
 #     ever older copy of the data in public. A probe Worker on its /api/* showed
 #     that a Worker route runs in front of an R2 custom domain, so the
 #     subscriber service can have /api/ on the site's own hostname.
+#
+# The subscriber service (restock-radar's worker/, deployed by its own
+# workflow) is at the end of this file: its D1 database, Turnstile widget and
+# route.
 locals {
   restock_radar_live = true
+
+  # The route that puts the subscriber service on restock-radar.dev/api/*.
+  # Off until the Worker has been deployed once (a route needs its script) and
+  # its secrets set; see restock-radar's worker/README.md. Setting it false
+  # takes the service off the site and leaves its data as it is.
+  restock_radar_api_live = false
 
   restock_radar_buckets = {
     preview = { name = "restock-radar-preview", domain = "preview.restock-radar.dev", attach = false }
@@ -164,6 +174,62 @@ resource "cloudflare_ruleset" "restock_radar_pages" {
       }
     }
   ]
+}
+
+# ---------------------------------------------------------------------------
+# The subscriber service for public alerts: a Worker (restock-radar-api) with a
+# D1 database, on restock-radar.dev/api/*. It stores anonymous subscriber IDs,
+# their devices and subscriptions; the home server pulls them from it and sends
+# the pushes. Design: restock-radar's docs/todo/plan-accounts.md. The Worker's
+# code and migrations are in that repo (worker/), deployed with wrangler by its
+# worker-deploy.yml, so the script itself isn't managed here. Its two secrets
+# (HOME_TOKEN, and TURNSTILE_SECRET from the widget below) are set with
+# `wrangler secret put`, which deploys keep.
+
+# The Cache Rule and the page rewrite above already leave /api/ alone.
+
+# No location hint, as for the buckets. Read replication stays off: one
+# primary is plenty, and the home server's change feed must read its own
+# writes.
+resource "cloudflare_d1_database" "restock_radar" {
+  account_id = var.cloudflare_account_id
+  name       = "restock-radar"
+  read_replication = {
+    mode = "disabled"
+  }
+}
+
+# Registering a new subscriber ID needs a Turnstile token, so a script can't
+# mint IDs freely. "managed" shows a challenge only when Cloudflare is unsure.
+resource "cloudflare_turnstile_widget" "restock_radar" {
+  account_id = var.cloudflare_account_id
+  name       = "restock-radar subscribe"
+  domains    = ["restock-radar.dev"]
+  mode       = "managed"
+}
+
+resource "cloudflare_workers_route" "restock_radar_api" {
+  count = local.restock_radar_api_live ? 1 : 0
+
+  zone_id = data.cloudflare_zone.restock_radar_dev.id
+  pattern = "restock-radar.dev/api/*"
+  script  = "restock-radar-api"
+}
+
+output "restock_radar_d1_id" {
+  description = "The D1 database's id: database_id in restock-radar's worker/wrangler.jsonc."
+  value       = cloudflare_d1_database.restock_radar.id
+}
+
+output "restock_radar_turnstile_sitekey" {
+  description = "The Turnstile widget's site key, which the web app's subscribe flow renders with (public)."
+  value       = cloudflare_turnstile_widget.restock_radar.sitekey
+}
+
+output "restock_radar_turnstile_secret" {
+  description = "The Turnstile widget's secret: the Worker's TURNSTILE_SECRET."
+  value       = cloudflare_turnstile_widget.restock_radar.secret
+  sensitive   = true
 }
 
 output "restock_radar_r2_endpoint" {

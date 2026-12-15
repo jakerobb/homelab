@@ -10,7 +10,9 @@ isn't in here: its records belong to external-dns and cert-manager (see
   set so nobody can spoof mail from them.
 - `restock-radar-dev.tf` — the public Restock Radar site: its R2 bucket on
   `restock-radar.dev` (and a preview bucket, detached), a Cache Rule, the page
-  rewrite, security headers and CORS. The zone was made by Cloudflare's
+  rewrite, security headers and CORS; and its subscriber service's D1 database,
+  Turnstile widget and Worker route on `/api/*` (the Worker's code is deployed
+  from the restock-radar repo). The zone was made by Cloudflare's
   registrar, so it's read with a data source, not managed. The deployment's side
   is in the restock-radar section of `argocd/README.md`.
 - `jakerobb.dev` — not yet; it moves last.
@@ -29,6 +31,8 @@ Tokens → Create Token → Custom token):
 | | Zone · Workers Routes · Edit |
 | | Account · Workers R2 Storage · Edit |
 | | Account · Workers Scripts · Edit |
+| | Account · D1 · Edit |
+| | Account · Turnstile · Edit |
 | Account Resources | Include · Jakerobb@gmail.com's Account |
 | Zone Resources | Include · All zones from an account · Jakerobb@gmail.com's Account |
 | Client IP Address Filtering | Is in · rpi5-1's public IP (same one Brevo allowlists) |
@@ -36,7 +40,8 @@ Tokens → Create Token → Custom token):
 
 "All zones from an account" rather than specific zones, because the token has to be
 able to create new zones. The Cache Rules, Transform Rules, Workers and R2 rows are for
-`restock-radar-dev.tf` (added 2026-12). The IP filter means a leaked token is useless off the jump
+`restock-radar-dev.tf` (added 2026-12), and so are D1 and Turnstile (added 2026-12, for
+the subscriber service). The IP filter means a leaked token is useless off the jump
 box, which is the only place this runs; if the home IP changes, update it here and in
 Brevo (`docs/email-alerts.md`).
 

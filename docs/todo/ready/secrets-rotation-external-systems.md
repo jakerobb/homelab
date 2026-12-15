@@ -16,7 +16,10 @@ Rough inventory, to be checked against the repo, 1Password and each provider bef
 
 - **Docker Hub:** the read-only token in the `renovate` GitHub Environment (`renovate-on-publish`).
 - **Cloudflare:** the cluster's API token (cert-manager and external-dns, from the `homelab-k8s` vault) and Terraform's
-  separate token (`terraform/cloudflare/secrets/`).
+  separate token (`terraform/cloudflare/secrets/`). Restock Radar's subscriber service adds three (2026-12): the
+  `CLOUDFLARE_API_TOKEN` Actions secret in jakerobb/restock-radar that deploys its Worker, the Worker's `HOME_TOKEN`
+  (also the home server's, once it pulls from the Worker), and its `TURNSTILE_SECRET` (the Terraform widget's; rotate
+  it at Cloudflare, then put the new one). See restock-radar's `worker/README.md`.
 - **TrueNAS:** API keys for democratic-csi (two drivers), and `truenas-exporter`. democratic-csi's key is
   already due for replacement with a least-privilege user; see [democratic-csi on TrueNAS's JSON-RPC API (hold HexOS/TrueNAS below 26.x)](../future/democratic-csi-on-truenas-json-rpc-api.md),
   and rotate it as part of that.
