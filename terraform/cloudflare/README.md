@@ -8,6 +8,11 @@ isn't in here: its records belong to external-dns and cert-manager (see
 
 - `parked.tf` — domains held but unused: no web records, and a "sends no mail" record
   set so nobody can spoof mail from them.
+- `restock-radar-dev.tf` — the public Restock Radar site: R2 buckets on
+  `restock-radar.dev` and `preview.restock-radar.dev`, a Cache Rule, security
+  headers, CORS, and a probe Worker on the preview hostname's `/api/*`. The zone was
+  made by Cloudflare's registrar, so it's read with a data source, not managed. The
+  deployment's side is in the restock-radar section of `argocd/README.md`.
 - `jakerobb.dev` — not yet; it moves last.
 
 ## Auth
@@ -19,13 +24,19 @@ Tokens → Create Token → Custom token):
 |---|---|
 | Permissions | Zone · Zone · Edit |
 | | Zone · DNS · Edit |
+| | Zone · Cache Rules · Edit |
+| | Zone · Transform Rules · Edit |
+| | Zone · Workers Routes · Edit |
+| | Account · Workers R2 Storage · Edit |
+| | Account · Workers Scripts · Edit |
 | Account Resources | Include · Jakerobb@gmail.com's Account |
 | Zone Resources | Include · All zones from an account · Jakerobb@gmail.com's Account |
 | Client IP Address Filtering | Is in · rpi5-1's public IP (same one Brevo allowlists) |
 | TTL | none |
 
 "All zones from an account" rather than specific zones, because the token has to be
-able to create new zones. The IP filter means a leaked token is useless off the jump
+able to create new zones. The Cache Rules, Transform Rules, Workers and R2 rows are for
+`restock-radar-dev.tf` (added 2026-12). The IP filter means a leaked token is useless off the jump
 box, which is the only place this runs; if the home IP changes, update it here and in
 Brevo (`docs/email-alerts.md`).
 

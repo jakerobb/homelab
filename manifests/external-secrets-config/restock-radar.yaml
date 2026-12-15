@@ -1,0 +1,26 @@
+# restock-radar's R2 keys, for publishing the public snapshot to the
+# restock-radar and restock-radar-preview buckets (terraform/cloudflare/
+# restock-radar-dev.tf). An R2 API token with Object Read & Write on those two
+# buckets only, made in the Cloudflare dashboard (R2 → Manage API tokens); its
+# Access Key ID and Secret Access Key are the two fields below. The deployment
+# reads them as R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY, and only once the pod
+# restarts, so roll it after rotating.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: restock-radar-r2
+  namespace: restock-radar
+spec:
+  refreshInterval: 24h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: restock-radar-r2
+  data:
+    - secretKey: access-key-id
+      remoteRef:
+        key: restock-radar-r2/access-key-id
+    - secretKey: secret-access-key
+      remoteRef:
+        key: restock-radar-r2/secret-access-key

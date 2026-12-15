@@ -52,6 +52,23 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          # R2 keys for publishing the public snapshot (config.yaml's publish:
+          # block), from manifests/external-secrets-config/restock-radar.yaml.
+          # Optional, so a missing Secret can't keep the pod from starting;
+          # with publishing off they're never read.
+          env:
+            - name: R2_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: restock-radar-r2
+                  key: access-key-id
+                  optional: true
+            - name: R2_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: restock-radar-r2
+                  key: secret-access-key
+                  optional: true
           # /health only says the process is up; it doesn't depend on the
           # store being reachable, so a blocked poller shows in ntfy alerts,
           # not as pod restarts.
@@ -68,12 +85,16 @@ spec:
               path: /health
               port: http
             periodSeconds: 10
+          # 256Mi rather than 128Mi for publishing: the first publish to a bucket
+          # holds the whole snapshot (about 25 MB of JSON) in memory, and a
+          # one-off `restock-radar snapshot --to-bucket` run by kubectl exec
+          # counts against this same limit alongside the server (17Mi idle).
           resources:
             requests:
               cpu: 5m
               memory: 16Mi
             limits:
-              memory: 128Mi
+              memory: 256Mi
           volumeMounts:
             - mountPath: /etc/restock-radar
               name: config
