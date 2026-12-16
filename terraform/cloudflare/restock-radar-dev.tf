@@ -37,15 +37,17 @@ locals {
   }
 
   # The live server's securityHeaders (internal/api/security.go), plus what the
-  # installable web app needs (worker-src for its service worker). Kept in step
-  # with that file by hand.
+  # installable web app needs: worker-src for its service worker, and Turnstile
+  # (its script, and the frame it shows its check in) for registering a
+  # subscriber. Kept in step with that file by hand.
   restock_radar_csp = join("; ", [
     "default-src 'none'",
-    "script-src 'self'",
+    "script-src 'self' https://challenges.cloudflare.com",
     "style-src 'self'",
     "img-src 'self' data:",
     "connect-src 'self'",
     "font-src 'self'",
+    "frame-src https://challenges.cloudflare.com",
     "manifest-src 'self'",
     "worker-src 'self'",
     "base-uri 'none'",
