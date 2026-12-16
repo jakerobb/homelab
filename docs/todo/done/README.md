@@ -3,6 +3,7 @@
 Completed cluster-readiness work, kept for reference — what was decided, why, and where the resulting configuration
 lives. Roughly grouped by topic rather than strict chronological order.
 
+- [Talos v1.14.8 on every node, Pi 5 boot fixed (2026-12-16)](talos-v1-14-8-on-every-node-pi-5-boot-fixed.md)
 - [NAS pool health and capacity alerts (2026-12-10)](nas-pool-health-and-capacity-alerts.md)
 - [MS-A2 to 64 GB, Studio worker, iGPU buffer (2026-12-04)](ms-a2-to-64-gb-studio-worker-igpu-buffer.md)
 - [SigNoz log ingestion stalled twice, now alerted (2026-11-22)](signoz-log-ingestion-stalled-twice-now-alerted.md)
