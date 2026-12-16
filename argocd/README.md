@@ -394,7 +394,7 @@ Renovate PRs like everything else) — see the
   - In **homelab**, create an Environment named `renovate` (Settings → Environments), set **Deployment branches and
     tags** to **Selected branches and tags** with only `main`, and no required reviewers. Add these **environment**
     secrets (not repository secrets): `RENOVATE_TOKEN` (a new fine-grained PAT named `renovate-on-publish`, for `jakerobb/homelab` only, with the CronJob
-    token's repository permissions (Contents, Issues, Pull requests and Workflows read/write; Dependabot alerts
+    token's repository permissions (Contents, Commit statuses, Issues, Pull requests and Workflows read/write; Dependabot alerts
     read) and an expiry. Separate from the CronJob's token (`renovate-cronjob`), which covers the app repos too, so
     that a leak from either place can be revoked without breaking the other) and `RENOVATE_GIT_PRIVATE_KEY` (the same key as the `renovate-signing-key` item, in its one-line
     `\n`-escaped form; the ruleset requires signed commits), plus `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker
@@ -411,7 +411,11 @@ Renovate PRs like everything else) — see the
   also scans (`restock-radar`, `nut-relay`, `truenas-exporter`,
   `modbus-eth-controller`), with **Contents: Read and write** and **Pull
   requests: Read and write** repository permissions, plus **Workflows: Read
-  and write** (the repos' workflows pin Actions by SHA, which Renovate updates).
+  and write** (the repos' workflows pin Actions by SHA, which Renovate updates)
+  and **Commit statuses: Read and write** (Renovate sets a
+  `renovate/stability-days` status on branches held by `minimumReleaseAge`; if
+  it can't, it abandons the whole repo with "Repository has changed during
+  renovation - aborting").
   Save it as the `token` field of the `renovate-github-token` item in the
   `homelab-k8s` 1Password vault; ESO syncs it (see "External Secrets
   Operator").
