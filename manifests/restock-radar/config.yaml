@@ -54,6 +54,10 @@ push:
   enabled: true
   token: ${PUSH_SYNC_TOKEN}
   vapid_private_key: ${VAPID_PRIVATE_KEY}
+  # Your own subscriber ID: every product on the watch list (the items below
+  # and any added in the web UI) is kept subscribed under it, as web push,
+  # alongside ntfy. Empty (no Secret yet) leaves that off.
+  owner_id: ${PUSH_OWNER_ID}
 
 # In-cluster ntfy, which has no auth configured (see argocd/README.md's ntfy
 # section), so there's no token.

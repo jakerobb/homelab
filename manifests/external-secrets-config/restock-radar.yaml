@@ -52,3 +52,25 @@ spec:
     - secretKey: vapid-private-key
       remoteRef:
         key: restock-radar-vapid/private-key
+---
+# The owner's own subscriber ID for push alerts (the app's push.owner_id),
+# from the web app's recovery link: the app keeps every product on the watch
+# list subscribed under it. Its own Secret, so a missing or wrong item here
+# never stops the push keys above from syncing. The deployment reads it as
+# PUSH_OWNER_ID, only once the pod restarts.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: restock-radar-owner
+  namespace: restock-radar
+spec:
+  refreshInterval: 24h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: restock-radar-owner
+  data:
+    - secretKey: subscriber-id
+      remoteRef:
+        key: restock-radar-owner/subscriber-id
