@@ -13,7 +13,7 @@
 # "Dockerfile tool versions"), so bumps arrive as PRs like everything else.
 # The workflow's own checks would catch a bad bump at the next lint run.
 
-FROM ghcr.io/actions/actions-runner:2.339.0@sha256:10b27a808cadac719f97ba54e0aad3f97de2809fae33a9d7c0e7173147952359
+FROM ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
 
 LABEL org.opencontainers.image.source="https://github.com/jakerobb/homelab" \
       org.opencontainers.image.description="ARC runner for jakerobb/homelab lint: Actions runner + python, node, renovate, helm, kubectl, kubeconform, shellcheck, actionlint"
