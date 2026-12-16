@@ -2298,6 +2298,17 @@ kubectl -n restock-radar logs deploy/restock-radar --since=15m | grep -E 'publis
     `public-key` for the web app. Restart the pod after changing either.
     Never replace the VAPID key casually: devices subscribed with the old
     public key stop getting alerts.
+  - **Your own alerts.** A third item, `restock-radar-owner`, field
+    `subscriber-id`, holds your own subscriber ID (its own
+    `restock-radar-owner` Secret). With it, the app keeps every product on the
+    watch list subscribed under that ID, so your alerts come as web push too,
+    alongside ntfy. To set it up: on your phone, add restock-radar.dev to the
+    home screen, open it from there, turn on alerts for any product, then on
+    the Alerts page show the recovery link and copy the part after `#id=`.
+    Save it in the item and restart the pod. Making a new recovery link in
+    the app replaces the ID, so update the item (and restart) after doing
+    that. Change which events you get, or remove a product, in the web app:
+    the app leaves your changes alone.
   - **Checking it.** From rpi5-1, with a port-forward to the pod (the app's
     debug skill):
 
