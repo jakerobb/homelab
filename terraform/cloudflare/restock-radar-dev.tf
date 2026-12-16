@@ -26,10 +26,10 @@ locals {
   restock_radar_live = true
 
   # The route that puts the subscriber service on restock-radar.dev/api/*.
-  # Off until the Worker has been deployed once (a route needs its script) and
-  # its secrets set; see restock-radar's worker/README.md. Setting it false
-  # takes the service off the site and leaves its data as it is.
-  restock_radar_api_live = false
+  # It needs the Worker deployed first (a route needs its script) and its
+  # secrets set; see restock-radar's worker/README.md. Setting it false takes
+  # the service off the site and leaves its data as it is.
+  restock_radar_api_live = true
 
   restock_radar_buckets = {
     preview = { name = "restock-radar-preview", domain = "preview.restock-radar.dev", attach = false }
