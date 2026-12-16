@@ -2278,6 +2278,38 @@ kubectl -n restock-radar logs deploy/restock-radar --since=15m | grep -E 'publis
   - **Taking it down.** `restock_radar_live = false` in the Terraform detaches
     the domain; `enabled: false` in `config.yaml` stops publishing. Either
     leaves the bucket as it is.
+- **Push alerts.** Visitors to the public site can subscribe to products, and
+  the app sends their alerts as web push (its DESIGN.md, Push alerts). The
+  subscriber service that keeps their devices and subscriptions is a
+  Cloudflare Worker on `restock-radar.dev/api/*`, deployed from the app's
+  repo, with its D1 database, Turnstile widget and route in
+  [`../terraform/cloudflare/restock-radar-dev.tf`](../terraform/cloudflare/restock-radar-dev.tf).
+  The app pulls from it every 15 seconds and POSTs to the browsers' push
+  services, both over the HTTPS egress the NetworkPolicy already allows. The
+  app's side is the `push:` block in `config.yaml`, with its keys from the
+  `restock-radar-push` Secret
+  ([`../manifests/external-secrets-config/restock-radar.yaml`](../manifests/external-secrets-config/restock-radar.yaml)).
+  SigNoz alerts when it hasn't synced for 15 minutes.
+  - **Keys.** Two 1Password items in `homelab-k8s`: `restock-radar-sync`,
+    field `home-token`, the same value as the Worker's `HOME_TOKEN`; and
+    `restock-radar-vapid`, field `private-key`, from
+    `restock-radar vapid-keys` (from the app's `src/`:
+    `go run ./cmd vapid-keys`), with its public key kept beside it in a field
+    `public-key` for the web app. Restart the pod after changing either.
+    Never replace the VAPID key casually: devices subscribed with the old
+    public key stop getting alerts.
+  - **Checking it.** From rpi5-1, with a port-forward to the pod (the app's
+    debug skill):
+
+```bash
+kubectl -n restock-radar logs deploy/restock-radar --since=15m | grep -E '"push'
+curl -s localhost:8080/metrics | grep -E 'push_(syncs|deliveries)_total|last_push_sync|push_(targets|subscriptions|outbox)'
+```
+
+  - **Turning it off.** `enabled: false` under `push:` in `config.yaml`. The
+    copy and the outbox stay in the database; turning it on again carries on
+    from the events after the last one it matched, sending only those still
+    fresh (a restock within 5 minutes, anything else within an hour).
 
 ## NetworkOptimizer (migrated from Docker Compose, 2026-09-28)
 

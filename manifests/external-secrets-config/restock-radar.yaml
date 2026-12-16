@@ -24,3 +24,31 @@ spec:
     - secretKey: secret-access-key
       remoteRef:
         key: restock-radar-r2/secret-access-key
+---
+# restock-radar's keys for push alerts to public subscribers (the app's push:
+# config). home-token is the subscriber service's HOME_TOKEN, the Worker
+# secret it checks the home server's sync requests against; set on the Worker
+# with `wrangler secret put HOME_TOKEN`, so the two must match. The VAPID
+# private key signs every push, and the web app subscribes devices with its
+# public key, so a new one strands every device: keep it. The deployment reads
+# both as PUSH_SYNC_TOKEN and VAPID_PRIVATE_KEY, and only once the pod
+# restarts, so roll it after changing either.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: restock-radar-push
+  namespace: restock-radar
+spec:
+  refreshInterval: 24h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: restock-radar-push
+  data:
+    - secretKey: home-token
+      remoteRef:
+        key: restock-radar-sync/home-token
+    - secretKey: vapid-private-key
+      remoteRef:
+        key: restock-radar-vapid/private-key

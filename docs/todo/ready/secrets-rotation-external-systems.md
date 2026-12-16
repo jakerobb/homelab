@@ -18,8 +18,10 @@ Rough inventory, to be checked against the repo, 1Password and each provider bef
 - **Cloudflare:** the cluster's API token (cert-manager and external-dns, from the `homelab-k8s` vault) and Terraform's
   separate token (`terraform/cloudflare/secrets/`). Restock Radar's subscriber service adds three (2026-12): the
   `CLOUDFLARE_API_TOKEN` Actions secret in jakerobb/restock-radar that deploys its Worker, the Worker's `HOME_TOKEN`
-  (also the home server's, once it pulls from the Worker), and its `TURNSTILE_SECRET` (the Terraform widget's; rotate
-  it at Cloudflare, then put the new one). See restock-radar's `worker/README.md`.
+  (also the home server's, which pulls from the Worker: `restock-radar-sync` in 1Password, so change both together),
+  and its `TURNSTILE_SECRET` (the Terraform widget's; rotate it at Cloudflare, then put the new one). See
+  restock-radar's `worker/README.md`. Its VAPID key (`restock-radar-vapid`) is the app's own, not a provider's, and
+  isn't rotated: every subscribed device has its public key, so a new one strands them all.
 - **TrueNAS:** API keys for democratic-csi (two drivers), and `truenas-exporter`. democratic-csi's key is
   already due for replacement with a least-privilege user; see [democratic-csi on TrueNAS's JSON-RPC API (hold HexOS/TrueNAS below 26.x)](../future/democratic-csi-on-truenas-json-rpc-api.md),
   and rotate it as part of that.
