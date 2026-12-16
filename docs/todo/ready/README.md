@@ -3,7 +3,6 @@
 Cluster-readiness backlog — each of these is its own effort, meant to be tackled separately rather than all at once.
 This list is in roughly priority order.
 
-- [Pi 5 Talos upgrades past v1.14.5 (fork v1.14.8-2 fixes the boot-loop)](pi-5-talos-upgrades-past-v1-14-5.md)
 - [MacBook Pro host: finish the move to QEMU](macbook-pro-host-finish-the-move-to-qemu.md)
 - [Repair or replace the ClickHouse volume](repair-or-replace-the-clickhouse-volume.md)
 - [Dual-stack cluster (IPv4 + IPv6)](dual-stack-cluster-ipv4-and-ipv6.md)

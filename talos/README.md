@@ -2,15 +2,15 @@
 
 ## Current state
 
-_(as of 2026-12-11)_
+_(as of 2026-12-16)_
 
-- **Talos v1.14.7** on the three Image Factory workers (`talos-worker-1`, `talos-worker-mbp`, `talos-worker-studio`); **v1.14.5** on the four
-  Pi 5 nodes (3 control planes and `talos-worker-3`). **Don't upgrade a Pi node with the fork's `v1.14.7-1` or
-  `v1.14.7-2`:** both broke `talos-worker-3`'s boot, and the control planes are the same board (see "Pi 5: fork v1.14.7-1
-  breaks boot"). **Kubernetes v1.37.4**.
+- **Talos v1.14.8** (kernel 6.18.67) on all seven nodes. The four Pi 5 nodes (3 control planes and `talos-worker-3`)
+  run fork `v1.14.8-3`, the first build past v1.14.5 that boots them (see "Pi 5: fork v1.14.7-1 breaks boot"). Its
+  images default to PCIe Gen3, so the Pis' NVMe links run at 8.0 GT/s; Gen3 isn't officially supported on the Pi 5, so
+  suspect it first if PCIe or NVMe errors appear. **Kubernetes v1.37.4**.
   Upgrade procedure: [`../.claude/skills/rolling-node-change/SKILL.md`](../.claude/skills/rolling-node-change/SKILL.md).
 - 3-node control plane on Raspberry Pi 5 (4GB), already installed and working.
-  Control planes use a **custom installer image**, `ghcr.io/yama6a/talos-raspberry-pi5:v1.14.5-1`,
+  Control planes use a **custom installer image**, `ghcr.io/yama6a/talos-raspberry-pi5:v1.14.8-3` plus the `hive` U-Boot,
   since stock Talos doesn't support the Pi5 directly (no NVMe-capable U-Boot in the official
   `rpi_5` overlay — see [siderolabs/sbc-raspberrypi#96](https://github.com/siderolabs/sbc-raspberrypi/issues/96)).
   `yama6a/talos-raspberry-pi5` is a maintained downstream that reuses the
@@ -18,16 +18,15 @@ _(as of 2026-12-11)_
   fix (credited, not reinvented) while tracking current Talos releases itself — see its own
   [FUTURE_WORK.md](https://github.com/yama6a/talos-raspberry-pi5/blob/main/FUTURE_WORK.md): the
   goal is to retire itself once that U-Boot patch lands upstream.
-  **`v1.14.5-1`'s plain tag is not what's actually running on these 3 nodes** — it still ships the
-  broken (unpatched) `u-boot.bin` (confirmed 2026-09-21: no EFI-variable fix in the fork's commits
-  since), so it's only safe as a *version/architecture reference*, never as a real `talosctl
+  **`v1.14.8-3`'s plain tag is not what's actually running on these 3 nodes** — it still ships a
+  `u-boot.bin` without the EFI-variable fix (checked 2026-12-16), so it's only safe as a *version/architecture reference*, never as a real `talosctl
   upgrade --image` target. See "Pi 5 U-Boot fix"
   and "Machine-config install.image" below before touching any control-plane install image.
   **Any amd64 worker (e.g. the MS-A2 Talos VM) must use a Factory schematic image
   (`factory.talos.dev/installer/<schematic-id>:<version>`) — `ghcr.io/siderolabs/installer` doesn't
   exist for recent releases, and the rpi5 installer image must never be reused for amd64 hardware.**
-  Currently `factory.talos.dev/installer/85824046c9070c5b1dbcd4c6673157d7cd6d78785c10c3dc03a1b0f2a50c1615:v1.14.7`
-  (on v1.14.7 now; the `iscsi-tools` + `util-linux-tools` schematic, plus the kernel-log arg — see "iscsi-tools extension" and
+  Currently `factory.talos.dev/installer/85824046c9070c5b1dbcd4c6673157d7cd6d78785c10c3dc03a1b0f2a50c1615:v1.14.8`
+  (on v1.14.8 now; the `iscsi-tools` + `util-linux-tools` schematic, plus the kernel-log arg — see "iscsi-tools extension" and
   "Talos kernel logs" below), confirmed against both workers' live `get extensions` output and persisted in machine
   config as of 2026-10-05. (Before that: `613e1592…`, the same extensions without the kernel arg.)
 - CNI: Cilium — version tracked in
@@ -413,12 +412,14 @@ curl -fsSLO https://github.com/excavador/u-boot-rpi5/releases/download/v2025.04-
 sha256sum -c SHA256SUMS   # 9aa3c44ab42d181dd3ecf1aa2759f2ee702e019d590110fd41c4a415de311265  u-boot.bin
 ```
 
-All 3 control planes and `talos-worker-3` run the patched firmware. The 3 amd64 workers are unaffected (standard UEFI
-via Proxmox/OVMF, or the MBP's UTM VM). **The patch is still needed for every future Talos bump of a Pi node:** the
-fork's plain tag still ships the unpatched `u-boot.bin`, and its overlay install step re-copies whatever is embedded in
-the image doing the install, silently reverting the fix. Before assuming a plain upgrade works, check whether the fork
-(or upstream `siderolabs/sbc-raspberrypi`) has merged the `hive` fix. Until it has, always build the combined image
-below.
+All 3 control planes run the patched firmware. `talos-worker-3` runs the stock U-Boot 2026.10 from fork `v1.14.8-3`,
+and doesn't need the patch: it boots through GRUB, which uses no EFI variables (see "ESP size"). The 3 amd64 workers are
+unaffected (standard UEFI via Proxmox/OVMF, or the MBP's UTM VM). **The patch is still needed for every future Talos
+bump of a control plane:** the fork's plain tag still ships a `u-boot.bin` without the fix (`v1.14.8-3`'s U-Boot
+2026.10 has no `VarToFile` or `RTStorageVolatile` strings, checked 2026-12-16), and its overlay install step re-copies
+whatever is embedded in the image doing the install, silently reverting the fix. Before assuming a plain upgrade works,
+check whether the fork (or upstream `siderolabs/sbc-raspberrypi`) has merged the `hive` fix. Until it has, always build
+the combined image below for the control planes.
 
 ### Where U-Boot lives
 
@@ -469,13 +470,29 @@ Control planes one at a time, with an `etcd-snapshot-backup.sh` run first. Check
 Recoverable but physical; it isn't a re-run-the-command fix. See the fork's
 [upstream.md](https://github.com/yama6a/talos-raspberry-pi5/blob/main/docs/upstream.md).
 
-Workers use the Image Factory instead: `talosctl upgrade --image factory.talos.dev/installer/<schematic-id>:<version>`.
+`talos-worker-3` takes the fork's plain tag, pinned by digest, in place of the combined image (see "Additional worker:
+talos-worker-3").
+
+The amd64 workers use the Image Factory instead: `talosctl upgrade --image factory.talos.dev/installer/<schematic-id>:<version>`.
 `ghcr.io/siderolabs/installer:<version>` doesn't exist for recent releases.
 
 ## Pi 5: fork v1.14.7-1 breaks boot
 
-Reported upstream as [yama6a/talos-raspberry-pi5#74](https://github.com/yama6a/talos-raspberry-pi5/issues/74); progress
-is tracked in [Pi 5 Talos upgrades past v1.14.5](../docs/todo/ready/pi-5-talos-upgrades-past-v1-14-5.md). **Until it's resolved, leave every Pi 5 node on v1.14.5.**
+**Fixed in fork `v1.14.8-3`,** which every Pi 5 node has run since 2026-12-16. Reported upstream as
+[yama6a/talos-raspberry-pi5#74](https://github.com/yama6a/talos-raspberry-pi5/issues/74). The outcome and the rollout
+are in [Talos v1.14.8 on every node, Pi 5 boot fixed](../docs/todo/done/talos-v1-14-8-on-every-node-pi-5-boot-fixed.md).
+It took two fork changes:
+
+- [#77](https://github.com/yama6a/talos-raspberry-pi5/pull/77) (`v1.14.8-2`) turned off the mainline RP1 driver
+  (`CONFIG_MISC_RP1`), as diagnosed below. The build now fails if a later change turns it back on.
+- [#79](https://github.com/yama6a/talos-raspberry-pi5/pull/79) (`v1.14.8-3`) turned off stock Talos's PCI slot power
+  driver (`CONFIG_PCI_PWRCTRL`). With only #77, `talos-worker-3` got its NIC back but not its NVMe: the
+  `pcie@1000110000` host bridge registered and then stopped without enumerating the root port, and `pcie1-3v3` was
+  switched off as unused about 30 s into boot. The node sat in maintenance mode with `META` and `STATE` missing.
+
+Before trusting a new fork build on a Pi, check its kernel config (how is under "Two RP1 drivers" below):
+`CONFIG_MISC_RP1` and `CONFIG_PCI_PWRCTRL_SLOT` should be unset, and `CONFIG_MFD_RP1=y`. The rest of this section is
+the original diagnosis, kept for reference.
 
 On 2026-11-25, upgrading `talos-worker-3` from v1.14.5 to a combined image built on `v1.14.7-1` left it boot-looping
 with no network link. `v1.14.7-1` ships a different Raspberry Pi device-tree and overlay set from `v1.14.5-1`, and the
@@ -494,7 +511,9 @@ install writes it to the ESP.
    `v1.14.5-1` image's firmware boot tree. Leave `config.txt`, `u-boot.bin` and `EFI/` alone.
 4. Remove the SD card and boot.
 
-`talos-worker-3`'s other GRUB slot (`B`) still holds v1.14.7. Don't select it.
+Since its 2026-12-16 upgrade, `talos-worker-3` boots `v1.14.8-3` from one GRUB slot, and the other still holds
+`v1.14.5-1`. To roll back, select the `v1.14.5-1` slot *and* restore the `v1.14.5-1` device trees and `overlays/` as
+above.
 
 Getting the `v1.14.5-1` files onto the Pi: the jump box's firewall rejects inbound HTTP (correctly; don't open it), so
 serve a tarball of the device trees and `overlays/` from a Mac on the Server VLAN (`python3 -m http.server --bind <mac-ip>`),
@@ -586,9 +605,11 @@ from a regenerated config does.
     install:
       image: factory.talos.dev/installer/<schematic-id>:<version>
   ```
-  `talosctl -n <worker-ip> get machineconfig -o yaml` shows the current value. (`talos-worker-3` is a Pi 5 and follows
-  the control-plane rule below.)
-- **Control planes and `talos-worker-3`:** leave it at its stale value. The only value that looks right is the plain
+  `talosctl -n <worker-ip> get machineconfig -o yaml` shows the current value. (`talos-worker-3` is a Pi 5; see below.)
+- **`talos-worker-3`:** its config holds a plain fork tag, which is now the right kind of image for this node (see
+  "Additional worker: talos-worker-3"), but it wasn't patched after the `v1.14.8-3` upgrade, so it still names an older
+  tag. Don't trust it for a reinstall; follow "Full sequence per node".
+- **Control planes:** leave it at its stale value. The only value that looks right is the plain
   fork tag, which is exactly the image that reverts the U-Boot fix on the next install, and the real image is a
   one-off combined image on an ephemeral registry. If a Pi node ever needs a real reinstall, follow "Full sequence per
   node" from scratch; don't trust this field.
@@ -1287,8 +1308,9 @@ decoupled name (the Mac Studio's worker is `talos-worker-studio`, named for its 
 
 - **Address:** `192.168.102.35`, MAC `88:a2:9e:2b:0c:2d` (UniFi DHCP reservation). `.33` is TrueNAS, so the next
   free `.3x` slot was used rather than the `.21`-`.29` "physical host" range, matching `talos-worker-mbp` (`.34`).
-- **ESP is only 99 MiB** and it boots through GRUB, because of how it was written. See "ESP size". It's on v1.14.5;
-  its v1.14.7 upgrades (fork `-1` and `-2`) failed (see "Pi 5: fork v1.14.7-1 breaks boot").
+- **ESP is only 99 MiB** and it boots through GRUB, because of how it was written. See "ESP size". It's on fork
+  `v1.14.8-3`, after the `v1.14.7-1`, `v1.14.7-2` and `v1.14.8-2` builds failed to boot it (see "Pi 5: fork v1.14.7-1
+  breaks boot").
 - **Image:** the control planes' Pi 5 image, `ghcr.io/yama6a/talos-raspberry-pi5` `v1.14.2-1`, written as a raw disk
   image (`metal-arm64-rpi5.raw.xz`, `dd` from the new Pi booted from SD) with `/u-boot.bin` on the EFI
   partition swapped for the `hive.2` build (see "Pi 5 U-Boot fix"). So it
@@ -1300,9 +1322,12 @@ decoupled name (the Mac Studio's worker is `talos-worker-studio`, named for its 
   has the shared patches folded in: `talosctl machineconfig patch worker.yaml -p @talos/patches/workers/worker-3.yaml
   -o worker-3.yaml`, then `talosctl apply-config --insecure -n 192.168.102.35 --file worker-3.yaml`. (The shared JSON6902
   patches can't be re-applied to the multi-document template.)
-- **Upgrades need a combined image,** same as the control planes: `--image` with the stock tag plus the patched
-  `u-boot.bin`, never the plain tag. The `install.image` in its config is the plain tag only so the config renders
-  and applies. See "Full sequence per node" above.
+- **Upgrades use the fork's plain tag,** pinned by digest, not the control planes' combined image. GRUB needs no EFI
+  variables, so this node doesn't need the `hive` U-Boot. Since `v1.14.8-3` it runs the stock U-Boot 2026.10. The
+  maintainer asked for the image as shipped when testing the fix, and it was. `upgrade-node.sh` can't be used as is,
+  because its ESP preflight always fails this node: drain, then `talosctl -n 192.168.102.35 upgrade --image
+  ghcr.io/yama6a/talos-raspberry-pi5:<tag>@sha256:<digest> --wait --timeout 15m`, then the checks in the
+  rolling-node-change skill. The `install.image` in its config is the plain tag, so the config renders and applies.
 - **NIC watchdog:** `nic-watchdog-mitigation.yaml` now selects `kubernetes.io/arch: arm64`, so it covers this node (same
   onboard NIC) as well as the control planes.
 - **Cilium L2:** it matches the generic `homelab-l2-announce` policy but not the 10G one (1GbE), like the MBP.
