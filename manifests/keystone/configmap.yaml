@@ -14,10 +14,12 @@ data:
 
     controller:
       # The UNVR (unvr.lan), on the Security VLAN. It has two addresses, .2 and .3, and
-      # Protect answers on both. Keystone takes only one: it's the address Keystone dials,
-      # and adoption calls are accepted only from it. If the log says "Rejected ... from
-      # non-controller peer 192.168.39.2", switch this to .2.
+      # Protect answers on both. `host` is the address Keystone dials; adoption calls are
+      # accepted from it and from `trusted_peers`. Protect makes its calls from .2 (the
+      # 2026-12-16 re-adoption was rejected until .2 was added), so both are trusted.
       host: 192.168.39.3
+      trusted_peers:
+        - 192.168.39.2
       control_profile: device-service   # Protect 7.3+
       auto_pin_tls: true
 
