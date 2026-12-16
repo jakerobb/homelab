@@ -51,7 +51,9 @@ jobs:
   renovate:
     runs-on: arc-runner
     environment: renovate
-    timeout-minutes: 15
+    # Up to three Renovate runs of a minute or two each, with two 2-minute
+    # waits between them (see the Renovate step).
+    timeout-minutes: 20
     steps:
       # No checkout: Renovate clones the repo itself.
       - name: Renovate
@@ -69,6 +71,16 @@ jobs:
         # Renovate ignores `docker login`, so the credentials go in a host rule.
         # It also exits 0 when a registry error makes it abandon the repo, which
         # would leave no PR and a green run, so that case is failed here.
+        #
+        # Renovate also exits 0 after abandoning the repo with "Repository has
+        # changed during renovation - aborting". That happens when a PR it
+        # planned to touch was merged or closed mid-run, or its branch was
+        # deleted (delete-on-merge), which is common here because PRs are often
+        # merged in quick succession while this runs. The check is hard-coded
+        # and can't be configured off, so wait and run again from a fresh clone.
+        # The wait is long enough to let a burst of merges finish. After the
+        # last attempt the job fails, so the missing PR doesn't hide behind a
+        # green run.
         run: |
           if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
             RENOVATE_HOST_RULES=$(jq -nc '[{hostType: "docker", matchHost: "docker.io",
@@ -78,12 +90,25 @@ jobs:
             echo "::warning::Docker Hub secrets are not set; looking up images anonymously."
           fi
 
+          attempts=3
+          retry_delay=120
           log=$(mktemp)
-          renovate 2>&1 | tee "$log"
-          if grep -qE 'External host error causing abort|"result": "external-host-error"' "$log"; then
-            echo "::error::Renovate abandoned the repository after a registry or host error (see the log above). No PR was created or updated."
-            exit 1
-          fi
+          for attempt in $(seq 1 "$attempts"); do
+            renovate 2>&1 | tee "$log"
+            if grep -qE 'External host error causing abort|"result": "external-host-error"' "$log"; then
+              echo "::error::Renovate abandoned the repository after a registry or host error (see the log above). No PR was created or updated."
+              exit 1
+            fi
+            if ! grep -qE 'Repository has changed during renovation|"result": "repository-changed"' "$log"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt "$attempts" ]; then
+              echo "::warning::The repository changed during Renovate's run (attempt $attempt of $attempts). Retrying in ${retry_delay}s."
+              sleep "$retry_delay"
+            fi
+          done
+          echo "::error::The repository kept changing during Renovate's runs ($attempts attempts). No PR may have been created or updated."
+          exit 1
 
       # curl and the GraphQL API rather than `gh`: the runner image doesn't
       # ship the GitHub CLI, and native auto-merge has no REST endpoint.
