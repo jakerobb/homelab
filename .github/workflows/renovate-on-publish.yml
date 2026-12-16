@@ -17,9 +17,13 @@
 # them. A branch that adds its own workflow gets nothing. Environment secrets
 # (one-time setup: argocd/README.md's Renovate section):
 #   RENOVATE_TOKEN           fine-grained PAT named `renovate-on-publish`, this
-#                            repo only: Contents, Issues (the Dependency
-#                            Dashboard), Pull requests and Workflows read/write,
-#                            Dependabot alerts read. Not the CronJob's token.
+#                            repo only: Contents, Commit statuses, Issues (the
+#                            Dependency Dashboard), Pull requests and Workflows
+#                            read/write, Dependabot alerts read. Not the
+#                            CronJob's token. Commit statuses is for the
+#                            `renovate/stability-days` check Renovate sets on
+#                            branches with a minimumReleaseAge; without it every
+#                            run that reaches such a branch aborts (below).
 #   RENOVATE_GIT_PRIVATE_KEY the CronJob's commit-signing key (the ruleset
 #                            requires signed commits), in its one-line form
 #   DOCKERHUB_USERNAME       Docker Hub account name
@@ -81,6 +85,13 @@ jobs:
         # The wait is long enough to let a burst of merges finish. After the
         # last attempt the job fails, so the missing PR doesn't hide behind a
         # green run.
+        #
+        # Renovate reports a failed commit-status write the same way: any error
+        # from setting a status check is logged (at debug only) as "Caught error
+        # setting branch status - aborting" and becomes this same result. So if
+        # every attempt fails like this, retrying won't help; check that
+        # RENOVATE_TOKEN still has Commit statuses read/write (see the top of
+        # this file).
         run: |
           if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
             RENOVATE_HOST_RULES=$(jq -nc '[{hostType: "docker", matchHost: "docker.io",
@@ -107,7 +118,7 @@ jobs:
               sleep "$retry_delay"
             fi
           done
-          echo "::error::The repository kept changing during Renovate's runs ($attempts attempts). No PR may have been created or updated."
+          echo "::error::The repository kept changing during Renovate's runs ($attempts attempts). No PR may have been created or updated. If nothing was merged meanwhile, check that RENOVATE_TOKEN has Commit statuses read/write."
           exit 1
 
       # curl and the GraphQL API rather than `gh`: the runner image doesn't
