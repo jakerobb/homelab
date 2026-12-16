@@ -98,7 +98,7 @@ resource "signoz_rule" "restock_radar_stalled" {
   }
 }
 
-# Four more rules on restock-radar's delivery, backups and publishing, defined once here
+# Five more rules on restock-radar's delivery, backups, publishing and push alerts, defined once here
 # and expanded below since they differ only in query, threshold and wording.
 # Same ntfy channel and `name` label as "Restock Radar stalled" above.
 #
@@ -119,6 +119,12 @@ resource "signoz_rule" "restock_radar_stalled" {
 #    the backup metric, this one only exists once publish.enabled is set. After
 #    a restart the app publishes only once a poll cycle finishes, so a poller
 #    that can't reach the store trips this as well as "stalled".
+#  - push_sync_stale: no successful sync with the subscriber service
+#    (restock-radar.dev/api) for 15 minutes. The app syncs every 15 seconds,
+#    so this is the Worker down, refusing the token, or unreachable; alerts go
+#    on from the last copy meanwhile, but new devices and subscriptions don't
+#    reach it, and dead devices aren't reported. Exists only once push.enabled
+#    is set.
 #
 # None of them alerts on absent data: they ask about a metric the app emits
 # only in some states, and a missing series is already the "stalled" rule's job.
@@ -162,6 +168,15 @@ locals {
       detail      = "Last successful publish was {{$value}} seconds ago; the public site still serves that snapshot. Check restock_radar_publishes_total by result, and the restock-radar pod's log for publish errors (R2 token, bucket, endpoint)."
       query       = "time() - max(restock_radar_last_publish_timestamp_seconds)"
       target      = 3600
+      eval_window = "10m"
+    }
+    push_sync_stale = {
+      alert       = "Restock Radar push sync stale"
+      description = "restock-radar hasn't synced with the subscriber service for 15 minutes (it syncs every 15 seconds)."
+      summary     = "Restock Radar can't reach the subscriber service"
+      detail      = "Last successful sync was {{$value}} seconds ago; alerts still go out from the last copy. Check restock_radar_push_syncs_total by result, the pod's log for 'push: failed to sync', and that PUSH_SYNC_TOKEN matches the Worker's HOME_TOKEN."
+      query       = "time() - max(restock_radar_last_push_sync_timestamp_seconds)"
+      target      = 900
       eval_window = "10m"
     }
   }

@@ -69,6 +69,23 @@ spec:
                   name: restock-radar-r2
                   key: secret-access-key
                   optional: true
+            # Push alerts for public subscribers (config.yaml's push: block):
+            # the subscriber service's HOME_TOKEN and the VAPID private key,
+            # from the restock-radar-push Secret. Optional too, and never read
+            # with push off; with push on and either missing, the app refuses
+            # to start rather than send nothing.
+            - name: PUSH_SYNC_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: restock-radar-push
+                  key: home-token
+                  optional: true
+            - name: VAPID_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: restock-radar-push
+                  key: vapid-private-key
+                  optional: true
           # /health only says the process is up; it doesn't depend on the
           # store being reachable, so a blocked poller shows in ntfy alerts,
           # not as pod restarts.

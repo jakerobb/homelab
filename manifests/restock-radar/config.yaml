@@ -45,6 +45,16 @@ publish:
   access_key_id: ${R2_ACCESS_KEY_ID}
   secret_access_key: ${R2_SECRET_ACCESS_KEY}
 
+# Alerts for public subscribers, as web push: devices and subscriptions come
+# from the subscriber service at restock-radar.dev/api (the app's worker/;
+# Cloudflare side in terraform/cloudflare/restock-radar-dev.tf), and alerts go
+# from here to the browsers' push services. Keys come from the pod's env
+# (deployment.yaml). See argocd/README.md's restock-radar section.
+push:
+  enabled: true
+  token: ${PUSH_SYNC_TOKEN}
+  vapid_private_key: ${VAPID_PRIVATE_KEY}
+
 # In-cluster ntfy, which has no auth configured (see argocd/README.md's ntfy
 # section), so there's no token.
 ntfy:
