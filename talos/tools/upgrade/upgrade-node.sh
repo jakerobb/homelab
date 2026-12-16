@@ -18,7 +18,9 @@ fail() { echo "$1: FAILED"; exit 1; }
 
 "$HERE/check-esp.sh" "$IP" || fail "PREFLIGHT"
 if [ "$DRAIN" = yes ]; then
-  kubectl drain "$NAME" --ignore-daemonsets --delete-emptydir-data --timeout=300s || fail "DRAIN"
+  # 600s leaves room for an ARC runner's job to finish: their PDBs
+  # (manifests/arc-runners*/pdb.yaml) make drain wait for it, not kill it.
+  kubectl drain "$NAME" --ignore-daemonsets --delete-emptydir-data --timeout=600s || fail "DRAIN"
 fi
 BEFORE=$(talosctl -n "$IP" read /proc/uptime 2>/dev/null | awk '{print int($1)}')
 talosctl -n "$IP" upgrade --image "$IMAGE" --wait --timeout 15m "${EXTRA[@]}" || fail "UPGRADE"

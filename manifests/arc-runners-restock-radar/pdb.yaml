@@ -1,0 +1,18 @@
+# Keeps a node drain or the descheduler from killing a restock-radar CI job
+# partway through. Same reasoning and limits as manifests/arc-runners/pdb.yaml:
+# minAvailable equals maxRunners (argocd/apps/arc-runners-restock-radar/), so
+# a runner is never voluntarily evictable; raise it if maxRunners goes up.
+# Jobs here run up to about six minutes, which upgrade-node.sh's drain timeout
+# allows for.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: arc-runner-restock-radar
+  namespace: arc-runners
+spec:
+  minAvailable: 2
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      actions.github.com/scale-set-name: arc-runner-restock-radar
+      app.kubernetes.io/component: runner

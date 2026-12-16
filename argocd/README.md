@@ -3417,6 +3417,16 @@ downloads included).
   `ServerSideApply=true` (they're large; same reason as kube-prometheus-stack).
   `kubeconform` skips `AutoscalingRunnerSet` because the community schema
   lags the chart.
+- **Drains wait for jobs.** A PodDisruptionBudget
+  ([`manifests/arc-runners/pdb.yaml`](../manifests/arc-runners/pdb.yaml))
+  makes every runner pod unevictable, so `kubectl drain` (and the descheduler)
+  waits for a running job to finish rather than killing it. Runner pods are
+  single-use, so the pod deletes itself when the job ends and the drain carries
+  on. It uses an integer `minAvailable` equal to `maxRunners`, because
+  `maxUnavailable` needs a scale subresource that ARC's `EphemeralRunner`
+  doesn't have; raise both together. A Talos upgrade's drain canceled a lint run
+  midway before this was added (2026-12-16). Node-pressure eviction, a node crash
+  or ARC deleting its own runners still bypass it.
 - **Chart bumps:** controller and scale set must be on the same version.
   Renovate opens separate PRs for them, so merge both together, and read the
   release notes first: ARC's minor releases have carried breaking changes.
@@ -3433,6 +3443,9 @@ is a second one, registered to `jakerobb/restock-radar`. Its workflows say
   Secret, and the NetworkPolicy (it selects every pod in `arc-runners`). The
   GitHub App must be installed on restock-radar as well; the installation ID is
   the same.
+- **Its own PodDisruptionBudget**
+  ([`pdb.yaml`](../manifests/arc-runners-restock-radar/pdb.yaml)), `minAvailable: 2`
+  to match its `maxRunners`.
 - **Different:** `maxRunners: 2`, and a shared build cache. The PVC
   [`restock-radar-ci-cache`](../manifests/arc-runners-restock-radar/pvc.yaml)
   (`hexos-nfs`, ReadWriteMany, 10Gi) is mounted at `/cache`. `AGENT_TOOLSDIRECTORY`

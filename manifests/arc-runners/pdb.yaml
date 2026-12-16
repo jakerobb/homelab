@@ -1,0 +1,33 @@
+# Keeps a node drain (talos/tools/upgrade/upgrade-node.sh) or the descheduler
+# from killing a runner mid-job. Eviction respects this budget, so `kubectl
+# drain` keeps retrying until the job finishes and the single-use pod deletes
+# itself; the cordoned node gets no new runners in the meantime. Before this,
+# a Talos upgrade's drain canceled a lint run partway through (PR #1210).
+#
+# minAvailable is an integer on purpose. maxUnavailable, or a percentage, needs
+# the pods' owner to have a scale subresource, and ARC's EphemeralRunner has
+# none, so the PDB would fail to sync. An integer equal to maxRunners
+# (argocd/apps/arc-runners/) means no runner is ever voluntarily evictable:
+# disruptions allowed = healthy pods - minAvailable, which is never above 0.
+# Raise it if maxRunners goes up.
+#
+# AlwaysAllow lets a drain evict a runner that's running but not Ready, so a
+# broken pod can't hold a drain up. (Pending pods are evictable anyway.)
+#
+# Doesn't cover what skips the eviction API: ARC deleting its own runners,
+# node-pressure eviction, a node crash or power loss. KubePdbNotEnoughHealthyPods
+# fires only if a single job runs for over 15 minutes; lint takes about two.
+#
+# Applied by the arc-runners Application (argocd/apps/arc-runners/), into the
+# arc-runners namespace.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: arc-runner
+spec:
+  minAvailable: 3
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      actions.github.com/scale-set-name: arc-runner
+      app.kubernetes.io/component: runner

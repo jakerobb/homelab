@@ -12,7 +12,8 @@
 # argocd/README.md's ARC section.
 #
 # Two sources: the chart, plus manifests/arc-runners/ (a NetworkPolicy that
-# keeps job pods off the LAN).
+# keeps job pods off the LAN, and a PodDisruptionBudget that keeps a node drain
+# from killing a job partway through).
 #
 # Wave 1: after arc-controller (CRDs) and external-secrets-config (the Secret).
 apiVersion: argoproj.io/v1alpha1
@@ -35,6 +36,8 @@ spec:
           githubConfigSecret: arc-github-app
           runnerScaleSetName: arc-runner
           minRunners: 0
+          # manifests/arc-runners/pdb.yaml's minAvailable must be at least
+          # this, or runners past it become evictable mid-job.
           maxRunners: 3
           # The chart finds the controller's ServiceAccount with a Helm
           # `lookup`, which returns nothing under ArgoCD (templated, never

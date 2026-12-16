@@ -42,6 +42,8 @@ spec:
           githubConfigSecret: arc-github-app
           runnerScaleSetName: arc-runner-restock-radar
           minRunners: 0
+          # manifests/arc-runners-restock-radar/pdb.yaml's minAvailable must be
+          # at least this, or runners past it become evictable mid-job.
           maxRunners: 2
           # See arc-runners/application.yaml: Helm `lookup` returns nothing
           # under ArgoCD, so name the controller's ServiceAccount explicitly.
