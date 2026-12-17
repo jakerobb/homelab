@@ -12,7 +12,7 @@ below is the prompt, addressed to Claude.
 Evaluate the stack and look for issues. Pick the single most-concerning issue (assuming you find any) and draft a solution. Many real failures here are *silent* -- something reports healthy while quietly not working -- so don't stop at "is anything crash-looping," check these too:
 
 - **Crashlooping pods and concerning K8s events** -- the baseline check.
-- **Talos-internal logs**: `talosctl dmesg` on each node for warnings/errors that recur repeatedly (not one-off boot noise). These are internal Talos controller-runtime logs, not Kubernetes objects -- they never show up via kubectl no matter how carefully you check pods/events. A message recurring steadily over time means something is durably broken even if nothing has crashed or gone NotReady.
+- **Talos-internal logs**: `talosctl dmesg` on each node for warnings/errors that recur repeatedly (not one-off boot noise). These are internal Talos controller-runtime logs, not Kubernetes objects -- they never show up via kubectl no matter how carefully you check pods/events. A message recurring steadily over time means something is durably broken even if nothing has crashed or gone NotReady. Bucket repeats by hour (`grep -oE "\[2026-[0-9-]+T[0-9]{2}" | sort | uniq -c`) before judging: a burst within one hour is a boot, not a recurrence. Known noise, don't report: `modprobe refusing to load "rpc-auth-gss-1.2.840.113554.1.2.2": invalid module name` on every node that mounts NFS volumes (hundreds a day on the busy workers). The NFS client asks for the Kerberos module on each mount; we don't use Kerberos, and the mounts work.
 - **ArgoCD Application sync/health** (`kubectl get application -n argocd`) -- an app can sit OutOfSync or Degraded/Progressing indefinitely without any pod ever crash-looping.
 - **cert-manager Certificate readiness** (`kubectl get certificate -A`) for any `Ready=False` -- a renewal can silently fail for weeks before the old cert actually expires.
 - **CronJob/Job runs** in-cluster (Renovate's own job, `eso-restarter`) for failures -- each run is a fresh pod, so a failing job never crashloops, it just quietly fails once per run and is easy to miss.
@@ -47,6 +47,10 @@ Evaluate the stack and look for issues. Pick the single most-concerning issue (a
     - `kube-apiserver`, `kube-scheduler` and `kube-controller-manager`: `The manifest file is empty, ignoring.`, once
       per start. It's an upstream regression that only means no metric label allow-list is configured.
       Tracked in docs/todo/future/upstream-fix-for-metrics-allow-list-startup-error.md, where the upstream PR is checked.
+    - democratic-csi's controller and node pods: `request headers map[... Grpc-Timeout:[120000m] ...]`. These pods log
+      the headers of every CSI gRPC call, and the `Grpc-Timeout` header matches `timeout`, so they flood the grep with
+      false positives (a page per run). Drop them before counting: `grep -v "request headers map"`. Not an upstream
+      bug, just verbose logging, so it isn't tracked anywhere and the entry stays.
 - **Compose stack on rpi5-1** (what's left: `nut-upsd`, `unbound`, `telegraf`, `vector`). `restart: unless-stopped` hides flapping behind an "Up" status, so check `docker inspect -f '{{.Name}} {{.RestartCount}} {{.State.StartedAt}}'` for restarts or recent start times, then skim the logs of anything suspicious. `nut-upsd` is the UPS feed the cluster's `nut-exporter` reads, so if it dies the UPS data vanishes silently. `vector` carries syslog and Talos kernel logs to SigNoz, so confirm recent logs are actually arriving there. Don't judge it by `docker logs vector`: it logs only its startup banner and errors, so an empty or tiny log is normal. Ask SigNoz's ClickHouse instead (Vector tags its rows with a `source_type` resource attribute):
   ```bash
   ssh jakerobb@rpi5-1.lan 'kubectl -n signoz exec -i chi-signoz-clickhouse-cluster-0-0-0 -c clickhouse -- clickhouse-client --multiquery' <<'SQL'
@@ -82,6 +86,28 @@ version that the `yama6a/talos-raspberry-pi5` fork has built. Before suggesting 
 Check the Talos version we run against the same fork tag too: if nodes are on different Talos versions (`talosctl version` on each; as on 2026-11-12, when the
 workers moved to v1.14.6 and the Pis stayed on v1.14.5), report it as drift to close, naming the version the Pis are waiting for and
 since when, and flag any difference beyond the patch number as a problem.
+
+**Host packages on rpi5-1 and the Proxmox host.** unattended-upgrades applies only Debian security fixes on both (see
+[`docs/rpi5-1-os-updates.md`](../../../docs/rpi5-1-os-updates.md) and
+[`docs/proxmox-os-updates.md`](../../../docs/proxmox-os-updates.md)). Point releases, the Raspberry Pi and Proxmox
+kernels, and Docker are left to be applied by hand, so nothing else notices them piling up: on 2026-12-16 rpi5-1 had 61
+waiting, including Docker three patches behind and a new kernel. List what's pending:
+```bash
+ssh jakerobb@rpi5-1.lan 'apt list --upgradable 2>/dev/null | tail -n +2; echo ---; ssh -o BatchMode=yes proxmox "apt list --upgradable 2>/dev/null | tail -n +2"'
+```
+If either has non-security updates, report them in section 2 with the count per host, naming any kernel, Docker or
+Proxmox (`pve-*`, `proxmox-*`) packages, and say a reboot is needed when a kernel is among them. Pending `-security`
+packages are the daily `check.sh` cron's job (it mails), so only mention them if they're more than a day or two old.
+
+**Jump-box CLIs.** `kubectl` and `talosctl` on rpi5-1 are hand-installed binaries in `/usr/local/bin`, so nothing keeps
+them current (kubectl sat at v1.37.1 against a v1.37.4 cluster until 2026-12-17). Compare them with what the cluster
+runs:
+```bash
+ssh jakerobb@rpi5-1.lan 'kubectl version -o json | jq -r "[.clientVersion.gitVersion, .serverVersion.gitVersion] | @tsv"; talosctl version --client --short | grep Talos'
+```
+`kubectl` should match the server version, and `talosctl` should match the nodes' Talos version (from the drift check
+above). Report a mismatch in section 2, pointing at the update steps in
+[`../rolling-node-change/SKILL.md`](../rolling-node-change/SKILL.md).
 
 Finally, review the future items: docs/todo/future/, one file per item, most of them listed in its README.md. Every item gets a real
 look; do not triage by title or by date alone.
