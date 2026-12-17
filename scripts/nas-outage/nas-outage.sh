@@ -16,15 +16,15 @@
 # only scaled to 0 and back, so ArgoCD's git state is never touched; ArgoCD itself must be
 # stopped (runbook step 3.2) or its self-heal would scale the real ones straight back up.
 #
-# restock-radar's database (SQLite, a few MB) moves as a tar stream through `kubectl exec`.
+# restock-radar's database (SQLite, tens of MB) moves as a tar stream through `kubectl exec`.
 # Its poller runs a full cycle every 5m +/- 1m, and in between a hot pass every minute
 # (restock-radar's src/internal/poller/hot.go), the first one a full minute after the cycle
 # ends. So there is a quiet window of 60 seconds after `restock_radar_last_cycle_timestamp_seconds`
 # changes, and only then. Both hand-overs wait for that moment, then stop one copy and start
 # the other inside the window. The stand-in pod is created ahead of time with an init
-# container that blocks until the database arrives, so the critical path is only: stop, copy a
-# few MB, release the init container. A hand-over that overruns the window costs a hot pass or
-# two, never an alert: alerts are queued in the database before they're sent, and whichever
+# container that blocks until the database arrives, so the critical path is only: stop, copy
+# tens of MB, release the init container. A hand-over that overruns the window costs a hot pass
+# or two, never an alert: alerts are queued in the database before they're sent, and whichever
 # copy has the database next sends what's still queued.
 #
 # Nothing here mounts a PVC across the NAS outage: the helper pods that read and write the

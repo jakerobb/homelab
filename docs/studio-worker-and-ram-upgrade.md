@@ -372,9 +372,9 @@ Pi worker keep running the non-PVC pods.
   self-heal would otherwise scale the real ones straight back up, so `start` and `finish` refuse to run while the
   controller is up.
 - **What's lost.** ntfy's message cache (12 hours of recent messages, for clients that were offline) is recreated
-  empty. restock-radar keeps its database, about 45 MB on 2026-12-17 (it was 0.6 MB on 2026-11-12), and the script
-  always copies the `-wal` file along with the `.db`. The copy still takes about a second. Anything the stand-in
-  learns during the outage is copied back by `finish`.
+  empty. restock-radar keeps its database, which is tens of MB (45 MB on 2026-12-17, up from 0.6 MB on 2026-11-12),
+  and the script always copies the `-wal` file along with the `.db`. The copy still takes about a second. Anything
+  the stand-in learns during the outage is copied back by `finish`.
 - **A fresh pod's first cycle is slow.** Which pages are unchanged or missing is remembered only in memory, so the
   first cycle after any start reads everything: about 150 fetches and 6 minutes on 2026-12-17, against much less
   normally. The stand-in's first cycle is that slow, and so is the real pod's after `finish`. Neither misses
