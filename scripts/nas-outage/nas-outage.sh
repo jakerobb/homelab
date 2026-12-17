@@ -17,12 +17,15 @@
 # stopped (runbook step 3.2) or its self-heal would scale the real ones straight back up.
 #
 # restock-radar's database (SQLite, a few MB) moves as a tar stream through `kubectl exec`.
-# Its poller waits interval +/- jitter (5m +/- 1m) *after* a cycle finishes, so there is
-# always a quiet gap of at least 4 minutes after `restock_radar_last_cycle_timestamp_seconds`
-# changes. Both hand-overs wait for that moment, then stop one copy and start the other
-# inside the gap, so no poll interval is skipped. The stand-in pod is created ahead of time
-# with an init container that blocks until the database arrives, so the critical path is
-# only: stop, copy a few MB, release the init container.
+# Its poller runs a full cycle every 5m +/- 1m, and in between a hot pass every minute
+# (restock-radar's src/internal/poller/hot.go), the first one a full minute after the cycle
+# ends. So there is a quiet window of 60 seconds after `restock_radar_last_cycle_timestamp_seconds`
+# changes, and only then. Both hand-overs wait for that moment, then stop one copy and start
+# the other inside the window. The stand-in pod is created ahead of time with an init
+# container that blocks until the database arrives, so the critical path is only: stop, copy a
+# few MB, release the init container. A hand-over that overruns the window costs a hot pass or
+# two, never an alert: alerts are queued in the database before they're sent, and whichever
+# copy has the database next sends what's still queued.
 #
 # Nothing here mounts a PVC across the NAS outage: the helper pods that read and write the
 # NAS volumes exist only while the NAS is up, and are deleted before step 3.4.
@@ -46,13 +49,18 @@ NODE="${STANDBY_NODE:-talos-worker-studio}"
 BUSYBOX='docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4'
 STATE="${OUTAGE_STATE:-$HOME/nas-outage}"
 
-# If the last cycle finished this recently, we're already inside the quiet gap: go now.
-GRACE="${CYCLE_GRACE_SECONDS:-45}"
+# If the last cycle finished this recently, we're early enough in the 60-second quiet window:
+# go now. Any later and we wait for the next cycle.
+GRACE="${CYCLE_GRACE_SECONDS:-10}"
+# finish copies the database out of the stand-in while it runs, then stops it. If that isn't
+# done this long after the cycle ended, a hot pass could write between the copy and the stop
+# (and that write would be lost), so the copy is undone and tried again after the next cycle.
+QUIET="${QUIET_WINDOW_SECONDS:-45}"
 # Give up waiting for a cycle to finish after this long (the poller backs off up to 8x if
 # the store is rate limiting, so a cycle can be much further apart than 5 minutes).
 CYCLE_WAIT_MAX="${CYCLE_WAIT_MAX_SECONDS:-1800}"
-# Warn if the stop-to-running hand-over takes longer than this. The gap is at least 240s.
-BUDGET="${HANDOVER_BUDGET_SECONDS:-150}"
+# Warn if the stop-to-running hand-over takes longer than this. The quiet window is 60s.
+BUDGET="${HANDOVER_BUDGET_SECONDS:-45}"
 
 log()  { printf '%s  %s\n' "$(date +%T)" "$*" | tee -a "$STATE/nas-outage.log" >&2; }
 warn() { log "WARNING: $*"; }
@@ -91,16 +99,18 @@ msum()    { awk -v p="$2" 'index($1, p) == 1 { s += $2 } END { printf "%.0f", s 
 cycle_ts() { local m; m=$(metrics "$1") || return 1; metric "$m" restock_radar_last_cycle_timestamp_seconds; }
 
 # Blocks until the poller in pod $1 has just finished a cycle, i.e. we're at the start of the
-# 4-to-6 minute quiet gap before its next one.
+# 60-second quiet window before its first hot pass. Sets CYCLE_END to when that cycle ended.
+CYCLE_END=0
 wait_cycle_end() {
   local pod=$1 first now age cur deadline
   first=$(cycle_ts "$pod") || die "can't read metrics from $pod"
   first=${first:-0}; now=$(date +%s); age=$(( now - first ))
   if (( first > 0 && age >= 0 && age <= GRACE )); then
-    log "last poll cycle ended ${age}s ago: already inside the quiet gap"
+    log "last poll cycle ended ${age}s ago: early enough in the quiet window"
+    CYCLE_END=$first
     return
   fi
-  log "last poll cycle ended ${age}s ago; waiting for the next one to finish (up to 6 min, longer if the store is backing us off)"
+  log "last poll cycle ended ${age}s ago; waiting for the next one to finish (usually within 6 min; longer if the pod just started, or the store is backing us off)"
   deadline=$(( now + CYCLE_WAIT_MAX ))
   while :; do
     sleep 2
@@ -108,6 +118,7 @@ wait_cycle_end() {
     [[ "$cur" != "$first" ]] && break
     (( $(date +%s) > deadline )) && die "no poll cycle finished within ${CYCLE_WAIT_MAX}s; is the store blocking us? Check the pod's logs"
   done
+  CYCLE_END=$cur
   log "poll cycle finished: starting the hand-over now"
 }
 
@@ -315,7 +326,7 @@ cmd_start() {
   kubectl -n "$RR_NS" exec "$sb_pod" -c seed -- touch /ctl/seeded
   kubectl -n "$RR_NS" rollout status "deploy/$RR_DEP$STANDBY_SUFFIX" --timeout=120s >/dev/null
   log "stand-in is running; hand-over took ${SECONDS}s"
-  (( SECONDS > BUDGET )) && warn "hand-over took ${SECONDS}s, over the ${BUDGET}s budget (the quiet gap is at least 240s)"
+  (( SECONDS > BUDGET )) && warn "hand-over took ${SECONDS}s, over the ${BUDGET}s budget (the quiet window is 60s; past it, a hot pass or two was missed)"
 
   PHASE=""; trap - EXIT
   kubectl -n "$RR_NS" delete pod "$HELPER" --wait=false >/dev/null
@@ -344,7 +355,12 @@ cmd_status() {
   local p ts
   p=$(pod_of "$RR_NS" "app.kubernetes.io/name=$RR_DEP")
   if [[ -n "$p" ]] && ts=$(cycle_ts "$p" 2>/dev/null); then
-    echo "restock-radar ($p): last poll cycle finished $(( $(date +%s) - ts ))s ago; $(snapshot "$p")"
+    if (( ${ts:-0} > 0 )); then
+      echo "restock-radar ($p): last poll cycle finished $(( $(date +%s) - ts ))s ago; $(snapshot "$p")"
+    else
+      # The metric stays 0 until a pod's first cycle ends, which takes about 6 minutes after a start.
+      echo "restock-radar ($p): its first poll cycle since it started hasn't finished yet; $(snapshot "$p")"
+    fi
   else
     echo "restock-radar: no pod answering /metrics (is the stand-in waiting for a seed? try: $0 reseed)"
   fi
@@ -364,6 +380,11 @@ cmd_reseed() {
 
 # ---- finish ------------------------------------------------------------------------------
 
+# Puts the pre-outage database back on the NAS volume, undoing finish's copy.
+undo_final_copy() {
+  kubectl -n "$RR_NS" exec "$HELPER" -c shell -- sh -c "cd /data && rm -f $RR_DB*; mv .pre-outage/* . 2>/dev/null; true" || true
+}
+
 cmd_finish() {
   [[ "${1:-}" == --nas-up ]] || die "pass --nas-up to confirm HexOS is back and verified (runbook step 3.7)"
   preflight; argo_off
@@ -382,33 +403,50 @@ cmd_finish() {
   log "ntfy is back on its real volume"
 
   # --- restock-radar. Pre-stage a read-write helper on the NAS volume (the slow part: it attaches
-  # the iSCSI volume), then wait for the stand-in's next quiet gap.
+  # the iSCSI volume), then wait for the stand-in's next quiet window.
   helper_yaml rw | kubectl apply -f - >/dev/null
   wait_pod_ready "$RR_NS" "$HELPER" 180s
   log "NAS volume mounted by the helper; current database there: $(sums "$RR_NS" "$HELPER" shell /data | tr '\n' ' ')"
   local before; before=$(snapshot "$sb_pod"); log "Stand-in before: $before"
 
-  wait_cycle_end "$sb_pod"
-  SECONDS=0
-  # Hot copy: safe because the poller is idle for at least four minutes and the UI is unreachable
-  # (Authelia is down). The old database is kept aside in /data/.pre-outage on the NAS volume.
-  kubectl -n "$RR_NS" exec "$sb_pod" -c shell -- sh -c "cd /data && tar cf - \$(ls $RR_DB $RR_DB-wal 2>/dev/null)" \
-    | tee "$STATE/final.tar" \
-    | kubectl -n "$RR_NS" exec -i "$HELPER" -c shell -- sh -c \
-        "set -e; cd /data; rm -rf .pre-outage; mkdir .pre-outage; mv $RR_DB* .pre-outage/ || true; tar xf - -C /data"
-  local a b
-  a=$(sums "$RR_NS" "$sb_pod" shell /data); b=$(sums "$RR_NS" "$HELPER" shell /data)
-  if [[ -z "$a" || "$a" != "$b" ]]; then
-    kubectl -n "$RR_NS" exec "$HELPER" -c shell -- sh -c "cd /data && rm -f $RR_DB*; mv .pre-outage/* . 2>/dev/null; true" || true
-    die "checksums differ after the copy; the old database was restored on the NAS volume and the stand-in is untouched (source: '$a', copy: '$b')"
-  fi
+  # Live copy: the stand-in's database is on an emptyDir that goes with its pod, so it has to be
+  # copied out while the stand-in still runs, and the stand-in stopped right after. The UI is
+  # unreachable (Authelia is down), but the stand-in still writes: its hot passes, from a minute
+  # after the cycle, and its push service, whenever there's something to send or a subscriber
+  # changes. A write during the copy shows up as a checksum mismatch; a write after it, before
+  # the stand-in stops, would be lost (costing at worst a duplicate alert or push). So the copy
+  # has to finish early in the quiet window, and is undone and retried after the next cycle if
+  # it doesn't, or if the checksums differ. The old database is kept aside in /data/.pre-outage
+  # on the NAS volume.
+  local a b attempt late ok=""
+  for attempt in 1 2 3; do
+    wait_cycle_end "$sb_pod"
+    SECONDS=0
+    kubectl -n "$RR_NS" exec "$sb_pod" -c shell -- sh -c "cd /data && tar cf - \$(ls $RR_DB $RR_DB-wal 2>/dev/null)" \
+      | tee "$STATE/final.tar" \
+      | kubectl -n "$RR_NS" exec -i "$HELPER" -c shell -- sh -c \
+          "set -e; cd /data; rm -rf .pre-outage; mkdir .pre-outage; mv $RR_DB* .pre-outage/ || true; tar xf - -C /data"
+    a=$(sums "$RR_NS" "$sb_pod" shell /data); b=$(sums "$RR_NS" "$HELPER" shell /data)
+    late=$(( $(date +%s) - CYCLE_END ))
+    if [[ -z "$a" || "$a" != "$b" ]]; then
+      undo_final_copy
+      warn "attempt $attempt: checksums differ after the copy, most likely a write during it (source: '$a', copy: '$b'); undone, trying again after the next cycle"
+    elif (( late > QUIET )); then
+      undo_final_copy
+      warn "attempt $attempt: the copy was done ${late}s after the cycle ended, past the ${QUIET}s limit; undone, trying again after the next cycle"
+    else
+      ok=1; break
+    fi
+  done
+  [[ -n "$ok" ]] || die "no clean copy in 3 attempts; the old database is back on the NAS volume and the stand-in is untouched"
+  log "database copied ${late}s after the cycle ended; stopping the stand-in"
   kubectl -n "$RR_NS" scale deploy "$sb_dep" --replicas=0 >/dev/null
   wait_gone "$RR_NS" "$(standby_sel $RR_DEP)"
   kubectl -n "$RR_NS" delete pod "$HELPER" --wait=true >/dev/null
   kubectl -n "$RR_NS" scale deploy "$RR_DEP" --replicas=1 >/dev/null
   kubectl -n "$RR_NS" rollout status "deploy/$RR_DEP" --timeout=180s >/dev/null || die "the real restock-radar didn't become Ready. Database copy is in $STATE/final.tar; the NAS volume has it too"
   log "real restock-radar is running; hand-over took ${SECONDS}s"
-  (( SECONDS > BUDGET )) && warn "hand-over took ${SECONDS}s, over the ${BUDGET}s budget (the quiet gap is at least 240s)"
+  (( SECONDS > BUDGET )) && warn "hand-over took ${SECONDS}s, over the ${BUDGET}s budget (the quiet window is 60s; past it, a hot pass or two was missed)"
 
   local p after=""
   p=$(pod_of "$RR_NS" "$(real_sel $RR_DEP)")
