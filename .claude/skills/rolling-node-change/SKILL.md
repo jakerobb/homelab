@@ -48,6 +48,18 @@ in `~/talos/homelab/controlplane.yaml` (its kubelet and the three control-plane 
 `worker-3.yaml` and `worker-studio-full.yaml`, keeping dated `.bak-` copies, and run
 `talosctl validate --config <file> --mode metal`.
 
+**Kubernetes version, last step: update `kubectl` on the jump box.** It's a hand-installed binary in `/usr/local/bin`
+(no apt package), so nothing else keeps it current; it was three patches behind the cluster on 2026-12-16. Once
+`upgrade-k8s` is done, match it to the server version. The jump box is arm64:
+```bash
+V=$(kubectl version -o json | jq -r .serverVersion.gitVersion)   # or the target, e.g. v1.37.4
+cd "$(mktemp -d)" && B=https://dl.k8s.io/release/$V/bin/linux/arm64 \
+  && curl -fsSLO $B/kubectl && curl -fsSLO $B/kubectl.sha256 \
+  && echo "$(cat kubectl.sha256)  kubectl" | sha256sum -c - \
+  && sudo install -m 0755 kubectl /usr/local/bin/kubectl && kubectl version
+```
+`kubectl version` should show the same Client and Server versions.
+
 **Kubelet on one node.** Cordon, drain (`kubectl drain <node> --ignore-daemonsets --delete-emptydir-data`), then patch
 with a strategic-merge file (`machine: {kubelet: {image: ghcr.io/siderolabs/kubelet:<version>}}`) using
 `talosctl -n <ip> patch machineconfig --mode=no-reboot -p @file.yaml`. JSON6902 patches are rejected on these
