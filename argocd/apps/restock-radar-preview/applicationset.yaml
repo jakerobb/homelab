@@ -1,0 +1,82 @@
+# A preview of every open restock-radar pull request labelled `preview`, at
+# pr<N>-restock-radar.jakerobb.org (the web UI) and
+# pr<N>-restock-radar-dev.jakerobb.org (the public site). restock-radar's
+# preview.yml workflow builds each push's image to GHCR, tagged
+# pr-<N>-<head sha>, labels the PR and comments the links. When the PR closes,
+# or the label comes off, the generator stops listing it and its Application
+# is deleted, taking the preview with it (the finalizer). See
+# docs/restock-radar-previews.md.
+#
+# The generator asks GitHub every requeueAfterSeconds; a webhook would need the
+# ApplicationSet controller reachable from GitHub, which it isn't. The token
+# is restock-radar-preview-github (manifests/external-secrets-config/
+# restock-radar-preview.yaml), read-only.
+#
+# Right after a push the Application can point at an image the workflow is
+# still building, so the pod waits in ImagePullBackOff for a few minutes and
+# then starts by itself.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: restock-radar-preview
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - pullRequest:
+        github:
+          owner: jakerobb
+          repo: restock-radar
+          tokenRef:
+            secretName: restock-radar-preview-github
+            key: token
+          labels:
+            - preview
+        requeueAfterSeconds: 60
+  template:
+    metadata:
+      name: 'restock-radar-pr{{.number}}'
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/jakerobb/homelab.git
+        targetRevision: main
+        path: manifests/restock-radar-preview/app
+        kustomize:
+          namePrefix: 'pr{{.number}}-'
+          # On selectors too, so each PR's Service selects only its own pod.
+          commonLabels:
+            restock-radar-preview/pr: '{{.number}}'
+          images:
+            - 'docker.io/jakerobb/restock-radar=ghcr.io/jakerobb/restock-radar-preview:pr-{{.number}}-{{.head_sha}}'
+          patches:
+            - target:
+                kind: HTTPRoute
+                labelSelector: restock-radar-preview/route=web
+              patch: |-
+                - op: replace
+                  path: /spec/hostnames/0
+                  value: pr{{.number}}-restock-radar.jakerobb.org
+            - target:
+                kind: HTTPRoute
+                labelSelector: restock-radar-preview/route=site
+              patch: |-
+                - op: replace
+                  path: /spec/hostnames/0
+                  value: pr{{.number}}-restock-radar-dev.jakerobb.org
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: restock-radar-preview
+      syncPolicy:
+        automated:
+          selfHeal: true
+          prune: true
+        retry:
+          limit: 10
+          backoff:
+            duration: 30s
+            factor: 2
+            maxDuration: 10m

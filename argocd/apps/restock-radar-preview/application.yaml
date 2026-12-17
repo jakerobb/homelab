@@ -1,0 +1,28 @@
+# What every restock-radar PR preview shares (manifests/restock-radar-preview/
+# shared/): the namespace, its network policy and read-only access to the
+# production backups. The previews themselves are applicationset.yaml's. See
+# docs/restock-radar-previews.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: restock-radar-preview
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/jakerobb/homelab.git
+    targetRevision: main
+    path: manifests/restock-radar-preview/shared
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: restock-radar-preview
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m

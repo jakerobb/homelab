@@ -2325,6 +2325,11 @@ curl -s localhost:8080/metrics | grep -E 'push_(syncs|deliveries)_total|last_pus
     copy and the outbox stay in the database; turning it on again carries on
     from the events after the last one it matched, sending only those still
     fresh (a restock within 5 minutes, anything else within an hour).
+- **PR previews.** Each open restock-radar PR labelled `preview` runs as an
+  offline copy on the last nightly backup, at `pr<N>-restock-radar.jakerobb.org`
+  and `pr<N>-restock-radar-dev.jakerobb.org`, from the
+  [`restock-radar-preview`](apps/restock-radar-preview/applicationset.yaml)
+  ApplicationSet. See [Restock Radar PR previews](../docs/restock-radar-previews.md).
 
 ## NetworkOptimizer (migrated from Docker Compose, 2026-09-28)
 

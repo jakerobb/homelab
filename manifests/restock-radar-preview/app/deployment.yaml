@@ -1,0 +1,190 @@
+# A PR's build of restock-radar, offline, on a copy of production's newest
+# nightly backup. Everything it writes is in emptyDirs, so a new pod (a push
+# to the PR, say) starts again from the backup, and nothing outlives the pod.
+#
+#   1. copy-db copies the newest backup into /data.
+#   2. snapshot makes the public site from it, as the publisher would, with
+#      the PR's public build at its root.
+#   3. restock-radar serves the web UI and API on 8080 (the PR's migrations
+#      run here and in 2, on the copy).
+#   4. site serves the snapshot on 8081, every path without a file getting
+#      index.html, as restock-radar.dev's rewrite does.
+#
+# The restock-radar image here is production's, so this renders and validates
+# on its own (and Renovate keeps it current alongside production's); the
+# ApplicationSet replaces it with the PR's.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: restock-radar-preview
+  namespace: restock-radar-preview
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  # Right after a push the image may still be building. Past the deadline the
+  # Deployment, and so the Application, turns Degraded, which ArgoCD's global
+  # on-health-degraded subscription sends to ntfy; a build takes well under this.
+  progressDeadlineSeconds: 1200
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: restock-radar-preview
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: restock-radar-preview
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: copy-db
+          image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+          command:
+            - sh
+            - -ec
+            # Backups are restock-radar-YYYYMMDD-HHMMSS.db, so the last in
+            # order is the newest.
+            - |
+              newest=$(ls /backups/restock-radar-*.db | tail -n1)
+              cp "$newest" /data/restock-radar.db
+              echo "copied $newest"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: backups
+              mountPath: /backups
+              readOnly: true
+            - name: data
+              mountPath: /data
+        - name: snapshot
+          image: docker.io/jakerobb/restock-radar:20261217145552@sha256:2c687b7701e686675c4404beacd1bb80dbd1322862dcad32f091cdace327e022
+          args:
+            - snapshot
+            - --config=/etc/restock-radar/config.yaml
+            - --out=/site
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/restock-radar
+              readOnly: true
+            - name: data
+              mountPath: /data
+            - name: site
+              mountPath: /site
+      containers:
+        - name: restock-radar
+          image: docker.io/jakerobb/restock-radar:20261217145552@sha256:2c687b7701e686675c4404beacd1bb80dbd1322862dcad32f091cdace327e022
+          env:
+            - name: CONFIG_PATH
+              value: /etc/restock-radar/config.yaml
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: web
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: web
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: web
+            initialDelaySeconds: 5
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/restock-radar
+              readOnly: true
+            - name: data
+              mountPath: /data
+            - name: site
+              mountPath: /site
+        - name: site
+          image: joseluisq/static-web-server:2.44.4@sha256:9816c7236b4ff2b591f0866870943efd56887803bf6fd4e7d7195790933b58d9
+          env:
+            - name: SERVER_PORT
+              value: "8081"
+            - name: SERVER_ROOT
+              value: /site
+            - name: SERVER_FALLBACK_PAGE
+              value: /site/index.html
+            - name: SERVER_HEALTH
+              value: "true"
+            - name: SERVER_LOG_LEVEL
+              value: warn
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: site
+              containerPort: 8081
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: site
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: site
+              mountPath: /site
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: restock-radar-preview-config
+        - name: data
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: site
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: backups
+          persistentVolumeClaim:
+            claimName: restock-radar-backups
+            readOnly: true

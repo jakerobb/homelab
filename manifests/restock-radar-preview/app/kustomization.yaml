@@ -1,0 +1,21 @@
+# One restock-radar PR preview. The restock-radar-preview ApplicationSet
+# (argocd/apps/restock-radar-preview/applicationset.yaml) deploys this once
+# per labelled PR, setting a name prefix (pr1234-), a label on everything
+# (restock-radar-preview/pr) so the PRs' Services select only their own pods,
+# the PR's image in place of production's, and the two hostnames. See
+# docs/restock-radar-previews.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: restock-radar-preview
+resources:
+  - deployment.yaml
+  - service.yaml
+  - httproute.yaml
+configMapGenerator:
+  - name: restock-radar-preview-config
+    files:
+      - config.yaml
+# So the name prefix reaches the HTTPRoutes' backendRefs, which kustomize
+# doesn't know are Service names.
+configurations:
+  - kustomizeconfig.yaml

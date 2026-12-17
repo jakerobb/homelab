@@ -1,0 +1,34 @@
+# Previews reach nothing: no egress at all, not even DNS. That is what keeps a
+# preview from polling the UniFi store, publishing to R2, sending web push or
+# ntfy, whatever the PR's code does; the app's `offline: true` only keeps it
+# from trying. The NFS mount is the node's, not the pod's, so it isn't affected.
+# Ingress is only the Gateway (through Authelia) on the two ports.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: restock-radar-preview
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: restock-radar-preview
+  namespace: restock-radar-preview
+spec:
+  endpointSelector: {}
+  ingress:
+    - fromEntities:
+        - ingress
+        - remote-node
+        - host
+      toPorts:
+        - ports:
+            - port: '8080'
+              protocol: TCP
+            - port: '8081'
+              protocol: TCP

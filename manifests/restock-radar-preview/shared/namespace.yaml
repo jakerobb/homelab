@@ -1,0 +1,8 @@
+# Enforces the `restricted` Pod Security Standard, as restock-radar's own
+# namespace does; the preview pods meet it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: restock-radar-preview
+  labels:
+    pod-security.kubernetes.io/enforce: restricted

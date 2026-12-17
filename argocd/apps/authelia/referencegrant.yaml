@@ -18,8 +18,10 @@
 # manifests/keystone/httproute.yaml and manifests/math-facts/httproute.yaml
 # later ones. Add
 # another entry
-# here (not a second ReferenceGrant) as more apps adopt the ExternalAuth
+# here (not a new ReferenceGrant) as more apps adopt the ExternalAuth
 # pattern from docs/todo/done/gateway-api-forward-auth-cilium-externalauth-filter.md.
+# A ReferenceGrant holds at most 16 `from` entries (the Gateway API CRD's
+# maxItems), and the first is full, so new entries go in the second, below.
 apiVersion: gateway.networking.k8s.io/v1
 kind: ReferenceGrant
 metadata:
@@ -75,6 +77,24 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: math-facts
+  to:
+    - group: ""
+      kind: Service
+      name: authelia
+---
+# The overflow of the one above (full at 16 entries). manifests/
+# restock-radar-preview/app/httproute.yaml (every restock-radar PR preview's)
+# was the first here.
+apiVersion: gateway.networking.k8s.io/v1
+kind: ReferenceGrant
+metadata:
+  name: allow-external-auth-callers-2
+  namespace: authelia
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: restock-radar-preview
   to:
     - group: ""
       kind: Service

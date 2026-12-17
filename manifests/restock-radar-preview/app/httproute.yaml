@@ -1,0 +1,92 @@
+# Both behind Authelia, like restock-radar's own route: a preview has the
+# whole database, and its web UI can edit (its copy). The authelia namespace's
+# ReferenceGrant (argocd/apps/authelia/referencegrant.yaml) lists this
+# namespace. external-dns makes each hostname's record, and the Gateway's
+# *.jakerobb.org certificate covers them.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: restock-radar-preview-web
+  namespace: restock-radar-preview
+  labels:
+    restock-radar-preview/route: web
+spec:
+  parentRefs:
+    - name: homelab-gateway
+      namespace: gateway-system
+  hostnames:
+    # Replaced per PR by the ApplicationSet.
+    - restock-radar-preview.jakerobb.org
+  rules:
+    - filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              group: ""
+              kind: Service
+              name: authelia
+              namespace: authelia
+              port: 80
+            http:
+              path: /api/authz/ext-authz/
+              allowedHeaders:
+                - authorization
+                - proxy-authorization
+                - cookie
+                - accept
+                - host
+                - x-forwarded-proto
+                - x-forwarded-for
+              allowedResponseHeaders:
+                - remote-user
+                - remote-groups
+                - remote-name
+                - remote-email
+      backendRefs:
+        - name: restock-radar-preview
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: restock-radar-preview-site
+  namespace: restock-radar-preview
+  labels:
+    restock-radar-preview/route: site
+spec:
+  parentRefs:
+    - name: homelab-gateway
+      namespace: gateway-system
+  hostnames:
+    # Replaced per PR by the ApplicationSet.
+    - restock-radar-preview-dev.jakerobb.org
+  rules:
+    - filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              group: ""
+              kind: Service
+              name: authelia
+              namespace: authelia
+              port: 80
+            http:
+              path: /api/authz/ext-authz/
+              allowedHeaders:
+                - authorization
+                - proxy-authorization
+                - cookie
+                - accept
+                - host
+                - x-forwarded-proto
+                - x-forwarded-for
+              allowedResponseHeaders:
+                - remote-user
+                - remote-groups
+                - remote-name
+                - remote-email
+      backendRefs:
+        - name: restock-radar-preview
+          port: 8081

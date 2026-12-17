@@ -110,6 +110,7 @@ nav:
       - Talos cluster: talos/README.md
       - ArgoCD and apps: argocd/README.md
       - Adding an app: docs/adding-an-app.md
+      - Restock Radar PR previews: docs/restock-radar-previews.md
       - NFS storage: docs/nfs-storage.md
       - etcd backups: docs/etcd-backup.md
       - NAS offsite backup: docs/nas-offsite-backup.md
