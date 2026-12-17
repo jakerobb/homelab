@@ -1,0 +1,26 @@
+# The GitHub token the restock-radar-preview ApplicationSet
+# (argocd/apps/restock-radar-preview/applicationset.yaml) lists pull requests
+# with. Without one, GitHub allows 60 requests an hour, which polling every
+# minute would use up. A fine-grained PAT on jakerobb/restock-radar only, with
+# "Pull requests: Read-only" (and the "Metadata: Read-only" that comes with
+# it), in 1Password as restock-radar-preview-github, field token.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: restock-radar-preview-github
+  namespace: argocd
+spec:
+  refreshInterval: 24h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: restock-radar-preview-github
+    template:
+      metadata:
+        labels:
+          app.kubernetes.io/part-of: argocd
+  data:
+    - secretKey: token
+      remoteRef:
+        key: restock-radar-preview-github/token

@@ -1,0 +1,20 @@
+# web: the server's own web UI and API (the LAN app). site: the public site's
+# build with a snapshot made from the same database, as restock-radar.dev
+# serves it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: restock-radar-preview
+  namespace: restock-radar-preview
+  labels:
+    app.kubernetes.io/name: restock-radar-preview
+spec:
+  selector:
+    app.kubernetes.io/name: restock-radar-preview
+  ports:
+    - name: web
+      port: 8080
+      targetPort: web
+    - name: site
+      port: 8081
+      targetPort: site

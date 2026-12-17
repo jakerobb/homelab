@@ -1,0 +1,19 @@
+# restock-radar's config for a PR preview: offline, so it never contacts the
+# store or sends anything (the namespace's network policy makes sure of it),
+# on a copy of production's newest nightly backup. With offline set, the watch
+# list is the database's, so there are no items here, and ntfy isn't needed.
+offline: true
+http_port: 8080
+db_path: /data/restock-radar.db
+
+# Keep in step with manifests/restock-radar/config.yaml's regions: the copied
+# database has products in all of them.
+regions:
+  - id: us
+  - {id: ca, poll_every: 1h}
+  - {id: eu, poll_every: 1h}
+  - {id: uk, poll_every: 1h}
+  - {id: jp, poll_every: 1h}
+  - {id: br, poll_every: 1h}
+  - {id: tw, poll_every: 1h}
+  - {id: sg, poll_every: 1h}

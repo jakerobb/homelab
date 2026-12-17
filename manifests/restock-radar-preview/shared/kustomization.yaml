@@ -1,0 +1,12 @@
+# What every restock-radar PR preview shares: the namespace, its network
+# policy, and read-only access to the production database's nightly backups,
+# which each preview copies at start. The previews themselves are the
+# restock-radar-preview ApplicationSet's (argocd/apps/restock-radar-preview/),
+# from ../app. See docs/restock-radar-previews.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: restock-radar-preview
+resources:
+  - namespace.yaml
+  - prod-db-volume.yaml
+  - networkpolicy.yaml
