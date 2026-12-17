@@ -19,7 +19,10 @@ push's image and labels and comments on the PR.
 | [`manifests/external-secrets-config/restock-radar-preview.yaml`](../manifests/external-secrets-config/restock-radar-preview.yaml) | The ApplicationSet's GitHub token. |
 
 All previews share the one namespace, so it needs one Authelia
-ReferenceGrant entry, one network policy and one backups PVC.
+ReferenceGrant entry, one network policy and one backups PVC. Authelia's
+access control has one `domain_regex` rule for all their hostnames
+(`argocd/apps/authelia/application.yaml`); without it, its default policy
+denies them with a 403.
 
 ## Safety
 

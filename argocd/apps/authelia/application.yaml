@@ -173,6 +173,10 @@ spec:
                 policy: 'two_factor'
               - domain: 'restock-radar.jakerobb.org'
                 policy: 'two_factor'
+              # Every restock-radar PR preview's two hostnames
+              # (docs/restock-radar-previews.md).
+              - domain_regex: '^pr\d+-restock-radar(-dev)?\.jakerobb\.org$'
+                policy: 'two_factor'
               - domain: 'mathfacts.jakerobb.org'
                 policy: 'two_factor'
               # UniFi Protect rings the doorbell by calling this one URL, and
