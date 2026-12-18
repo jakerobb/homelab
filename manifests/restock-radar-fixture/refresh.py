@@ -3,14 +3,17 @@
 The CronJob's init container has already made the fixture from the newest
 nightly backup (`restock-radar fixture make`), scrubbed of the subscribers'
 data. This commits it to the fixture-refresh branch, on top of main, and keeps
-one pull request open for it. Only the GitHub REST API: no git, no clone.
+one pull request open for it. Only GitHub's API: no git, no clone.
 
 If the fixture is the same as main's, there is nothing to propose: an open
 pull request from an earlier week is closed, and nothing else happens.
 
+The commit is made with GraphQL's createCommitOnBranch, which GitHub signs (the
+repo requires verified commits), authored as the token's owner.
+
 Env: GITHUB_TOKEN (a fine-grained token on the repo, Contents and Pull
 requests read and write), FIXTURE (the file), REPO, BRANCH, BASE, PATH_IN_REPO,
-AUTHOR_NAME, AUTHOR_EMAIL, DRY_RUN ("true": read and report, change nothing).
+DRY_RUN ("true": read and report, change nothing).
 """
 
 import base64
@@ -29,10 +32,6 @@ BRANCH = os.environ.get("BRANCH", "fixture-refresh")
 BASE = os.environ.get("BASE", "main")
 PATH_IN_REPO = os.environ.get("PATH_IN_REPO", "e2e/fixture.sql")
 FIXTURE = os.environ.get("FIXTURE", "/work/fixture.sql")
-AUTHOR = {
-    "name": os.environ.get("AUTHOR_NAME", "Jake Robb"),
-    "email": os.environ.get("AUTHOR_EMAIL", "jakerobb@users.noreply.github.com"),
-}
 DRY_RUN = os.environ.get("DRY_RUN", "false").lower() == "true"
 TOKEN = os.environ.get("GITHUB_TOKEN", "")
 
@@ -60,6 +59,14 @@ def api(method, path, body=None, ok404=False):
         detail = e.read().decode(errors="replace")[:500]
         raise SystemExit(f"{method} {path}: HTTP {e.code}: {detail}") from None
     return json.loads(data) if data else None
+
+
+def graphql(query, variables):
+    """Runs a GitHub GraphQL query or mutation and returns its data."""
+    res = api("POST", "/graphql", {"query": query, "variables": variables})
+    if res.get("errors"):
+        raise SystemExit(f"GraphQL: {json.dumps(res['errors'])[:500]}")
+    return res["data"]
 
 
 def git_blob_sha(data):
@@ -109,7 +116,6 @@ def main():
     print(f"fixture made from {backup}: {len(data):,} bytes")
 
     base_sha = api("GET", f"/repos/{REPO}/git/ref/heads/{BASE}")["object"]["sha"]
-    base_tree = api("GET", f"/repos/{REPO}/git/commits/{base_sha}")["tree"]["sha"]
     current = api("GET", f"/repos/{REPO}/contents/{PATH_IN_REPO}?ref={base_sha}", ok404=True)
     current_sha = current["sha"] if current else None
 
@@ -138,7 +144,7 @@ If the `e2e` check passes, merging this makes it every pull request's fixture. I
 
 {changes}
 
-Next week's run replaces this commit if it's still open, and closes the pull request if `{BASE}` already has the same fixture."""
+If this is still open next week, that run adds a commit with the newer fixture, or closes this if `{BASE}` already has the same fixture."""
 
     if DRY_RUN:
         print(f"DRY_RUN: would commit {PATH_IN_REPO} to {BRANCH} and {'update #' + str(pull['number']) if pull else 'open a pull request'}:")
@@ -146,27 +152,45 @@ Next week's run replaces this commit if it's still open, and closes the pull req
         print(body)
         return
 
-    blob_sha = api(
-        "POST",
-        f"/repos/{REPO}/git/blobs",
-        {"content": base64.b64encode(data).decode(), "encoding": "base64"},
-    )["sha"]
-    tree_sha = api(
-        "POST",
-        f"/repos/{REPO}/git/trees",
-        {"base_tree": base_tree, "tree": [{"path": PATH_IN_REPO, "mode": "100644", "type": "blob", "sha": blob_sha}]},
-    )["sha"]
-    commit_sha = api(
-        "POST",
-        f"/repos/{REPO}/git/commits",
-        {"message": title, "tree": tree_sha, "parents": [base_sha], "author": AUTHOR},
-    )["sha"]
-
-    if api("GET", f"/repos/{REPO}/git/ref/heads/{BRANCH}", ok404=True):
-        api("PATCH", f"/repos/{REPO}/git/refs/heads/{BRANCH}", {"sha": commit_sha, "force": True})
+    # The commit has to be signed: main's ruleset blocks merging a pull request
+    # with unverified commits. GitHub signs commits that GraphQL's
+    # createCommitOnBranch makes, but not ones made with the REST git API. It
+    # commits on top of the branch's head. With a pull request open, that's its
+    # last commit (CI tests the pull request merged into main, so the branch
+    # needn't follow main). Without one, the branch starts again from main: an
+    # open pull request whose branch matched main would be closed by GitHub.
+    ref = api("GET", f"/repos/{REPO}/git/ref/heads/{BRANCH}", ok404=True)
+    if pull and ref:
+        head_sha = ref["object"]["sha"]
+        on_branch = api("GET", f"/repos/{REPO}/contents/{PATH_IN_REPO}?ref={head_sha}", ok404=True)
+        if on_branch and on_branch["sha"] == git_blob_sha(data):
+            api("PATCH", f"/repos/{REPO}/pulls/{pull['number']}", {"title": title, "body": body})
+            print(f"{pull['html_url']} already has this fixture; updated its description")
+            return
     else:
-        api("POST", f"/repos/{REPO}/git/refs", {"ref": f"refs/heads/{BRANCH}", "sha": commit_sha})
-    print(f"{BRANCH} is now {commit_sha[:12]}, on {BASE} {base_sha[:12]}")
+        head_sha = base_sha
+        if ref:
+            api("PATCH", f"/repos/{REPO}/git/refs/heads/{BRANCH}", {"sha": base_sha, "force": True})
+        else:
+            api("POST", f"/repos/{REPO}/git/refs", {"ref": f"refs/heads/{BRANCH}", "sha": base_sha})
+    result = graphql(
+        """mutation($input: CreateCommitOnBranchInput!) {
+          createCommitOnBranch(input: $input) { commit { oid signature { isValid } } }
+        }""",
+        {
+            "input": {
+                "branch": {"repositoryNameWithOwner": REPO, "branchName": BRANCH},
+                "expectedHeadOid": head_sha,
+                "message": {"headline": title},
+                "fileChanges": {"additions": [{"path": PATH_IN_REPO, "contents": base64.b64encode(data).decode()}]},
+            }
+        },
+    )
+    commit = result["createCommitOnBranch"]["commit"]
+    commit_sha = commit["oid"]
+    if not (commit.get("signature") or {}).get("isValid"):
+        print(f"warning: GitHub didn't sign {commit_sha[:12]}; the pull request can't be merged", file=sys.stderr)
+    print(f"{BRANCH} is now {commit_sha[:12]}, on {head_sha[:12]} ({BASE} is {base_sha[:12]})")
 
     if pull:
         api("PATCH", f"/repos/{REPO}/pulls/{pull['number']}", {"title": title, "body": body})
