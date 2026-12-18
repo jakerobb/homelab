@@ -1,13 +1,18 @@
 # The fixture refresh reaches GitHub's API and nothing else: no ingress at all,
-# egress only to DNS (for api.github.com only) and api.github.com on 443. It
-# holds an unscrubbed backup until `fixture make` is done with it, so this is
-# what keeps that copy from going anywhere else, whatever the image does. The
-# NFS mount is the node's, not the pod's, so it isn't affected.
+# egress only to DNS and api.github.com on 443. It holds an unscrubbed backup
+# until `fixture make` is done with it, so this is what keeps that copy from
+# going anywhere else, whatever the image does. The NFS mount is the node's,
+# not the pod's, so it isn't affected.
 #
 # Default-deny both directions, then only the flows below. FQDN rules need
 # Cilium's DNS proxy to see the lookups, hence the dns rule on the kube-dns
-# egress. See argocd/README.md's "NetworkPolicies" section for the whole scheme
-# and how to debug a drop (`hubble observe --verdict DROPPED`).
+# egress. It allows every name, as zigbee2mqtt's does: the resolver tries the
+# cluster's search domains first (api.github.com.restock-radar-fixture.svc...),
+# and when the proxy refused those, Alpine's resolver gave up on api.github.com
+# too ("Try again", the first run on 2026-12-18). Lookups reach nothing by
+# themselves; toFQDNs below is what limits connections. See argocd/README.md's
+# "NetworkPolicies" section for the whole scheme and how to debug a drop
+# (`hubble observe --verdict DROPPED`).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -39,7 +44,7 @@ spec:
               protocol: TCP
           rules:
             dns:
-              - matchName: api.github.com
+              - matchPattern: '*'
     - toFQDNs:
         - matchName: api.github.com
       toPorts:
