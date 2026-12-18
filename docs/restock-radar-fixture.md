@@ -42,14 +42,20 @@ the point.
 
 - If the fixture is the same as `main`'s, it proposes nothing, and closes an
   earlier week's pull request if one is still open.
-- Otherwise it commits the fixture on top of `main` to `fixture-refresh`
-  (force-updating the branch), and opens a pull request or updates the open
-  one. The body lists the tables whose row counts changed.
+- Otherwise it commits the fixture to `fixture-refresh` and opens a pull
+  request, or adds to the open one and updates its description. The
+  description lists the tables whose row counts differ from `main`'s.
 
-It uses the GitHub REST API only (blobs, trees, commits, refs), so the pod
-needs no `git` and no clone. Commits are authored as Jake Robb, as
-Renovate's are; squash-merging gives the signed commit `main`'s ruleset
-requires. restock-radar's preview workflow skips the `fixture-refresh` branch.
+It uses GitHub's API only, so the pod needs no `git` and no clone. The
+commit is made with GraphQL's `createCommitOnBranch`, which GitHub signs:
+`main`'s ruleset blocks merging a pull request with unverified commits, and
+commits made with the REST git API (blobs, trees, commits) aren't signed.
+That mutation commits on top of the branch's head. With the pull request
+still open, the new commit goes on top of last week's (CI tests the pull
+request merged into `main`); with none open, the branch starts again from
+`main`. Resetting the branch of an open pull request to `main` would make
+GitHub close it. Commits are authored as the token's owner.
+restock-radar's preview workflow skips the `fixture-refresh` branch.
 
 ## Setup (once)
 
