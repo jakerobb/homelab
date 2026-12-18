@@ -60,12 +60,14 @@ spec:
             container:
               allowPrivilegeEscalation: false
               runAsNonRoot: true
+          # Each argon2 check takes 64 MiB, so a burst of uncached Basic-auth
+          # logins (below) needs headroom: 384Mi was OOM-killed on 2026-12-18.
           resources:
             requests:
               cpu: 50m
               memory: 224Mi
             limits:
-              memory: 384Mi
+              memory: 768Mi
 
         ingress:
           enabled: true
@@ -99,6 +101,34 @@ spec:
                   path: 'oidc.jwk.RS256.pem'
 
         configMap:
+          # Cache Basic-auth logins on ext-authz (the Gateway's ExternalAuth
+          # check). Without a cache every request carrying one runs argon2 at
+          # 64 MiB, and restock-radar's preview e2e tests (the preview-e2e
+          # user, which logs in with Basic auth) send dozens at once: that
+          # OOM-killed this pod six times on 2026-12-18. Ten minutes means a
+          # changed or removed password can keep working that long.
+          # Setting `authz` replaces the chart's default endpoints, so all
+          # three are listed. An empty authn_strategies keeps Authelia's
+          # defaults, and ext-authz's are written out to match them
+          # (HeaderAuthorization with Basic, then CookieSession) plus the cache.
+          server:
+            endpoints:
+              authz:
+                auth-request:
+                  implementation: 'AuthRequest'
+                  authn_strategies: []
+                ext-authz:
+                  implementation: 'ExtAuthz'
+                  authn_strategies:
+                    - name: 'HeaderAuthorization'
+                      schemes:
+                        - 'Basic'
+                      scheme_basic_cache_lifespan: '10 minutes'
+                    - name: 'CookieSession'
+                forward-auth:
+                  implementation: 'ForwardAuth'
+                  authn_strategies: []
+
           authentication_backend:
             file:
               enabled: true
