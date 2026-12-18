@@ -1,0 +1,51 @@
+# restock-radar's runner pods, on top of manifests/arc-runners/networkpolicy.yaml
+# (DNS and public internet only): the Gateway, so CI's end-to-end tests can
+# reach PR previews at pr<N>-restock-radar(-dev).jakerobb.org. Those hostnames
+# resolve to the Gateway VIP, on the LAN, so the other policy blocks them.
+#
+# Policies add up, so this only allows more. It selects pods by the label the
+# scale set gives them (argocd/apps/arc-runners-restock-radar/application.yaml);
+# the homelab scale set's pods don't have it.
+#
+# Three rules, the hairpin pattern from manifests/network-policies/radar.yaml:
+# the Gateway VIP, Cilium's `ingress` entity (Envoy), and the backend pods,
+# since Cilium's Gateway Envoy enforces the client's egress policy against the
+# backend. The backend rule doesn't open a way around Authelia: the previews'
+# own policy (manifests/restock-radar-preview/shared/networkpolicy.yaml) takes
+# connections from the Gateway only.
+#
+# What it does open, to any code these runners run: the Gateway, like any
+# device on the LAN. Every hostname there is behind Authelia, apart from its
+# bypass rules. The e2e user's password is a repo secret, which GitHub doesn't
+# give to workflows from forks.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: restock-radar-runner-gateway
+  namespace: arc-runners
+spec:
+  endpointSelector:
+    matchLabels:
+      homelab.jakerobb.org/runner-pool: restock-radar
+  egress:
+    - toEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: '443'
+              protocol: TCP
+    - toCIDR:
+        - 192.168.102.128/32
+      toPorts:
+        - ports:
+            - port: '443'
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: restock-radar-preview
+      toPorts:
+        - ports:
+            - port: '8080'
+              protocol: TCP
+            - port: '8081'
+              protocol: TCP

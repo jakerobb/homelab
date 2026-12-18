@@ -16,7 +16,7 @@
 FROM ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
 
 LABEL org.opencontainers.image.source="https://github.com/jakerobb/homelab" \
-      org.opencontainers.image.description="ARC runner for jakerobb/homelab lint: Actions runner + python, node, renovate, helm, kubectl, kubeconform, shellcheck, actionlint"
+      org.opencontainers.image.description="ARC runner for jakerobb/homelab lint and restock-radar CI: Actions runner + python, node, renovate, helm, kubectl, kubeconform, shellcheck, actionlint, Chromium's libraries"
 
 ARG TARGETARCH
 
@@ -34,6 +34,8 @@ ARG ACTIONLINT_VERSION=v1.7.12
 ARG NODE_VERSION=26.15.1
 # renovate: datasource=npm depName=renovate
 ARG RENOVATE_VERSION=45.35.1
+# renovate: datasource=npm depName=playwright
+ARG PLAYWRIGHT_VERSION=1.66.1
 
 USER root
 
@@ -87,6 +89,16 @@ RUN set -eux; \
     tar -xJf "$f" --strip-components=1 -C /usr/local --exclude='*.md' --exclude=LICENSE; \
     \
     rm -f /tmp/*.tar.gz /tmp/*.tar.xz
+
+# Chromium's system libraries (and fonts), for restock-radar's end-to-end
+# tests on its scale set, which shares this image. Playwright's own list for
+# this Ubuntu, installed with apt; the browser itself isn't in the image: the
+# tests download the one their Playwright version wants, into the scale set's
+# cache volume (PLAYWRIGHT_BROWSERS_PATH). The list rarely changes between
+# Playwright versions, so this pin needn't match restock-radar's.
+RUN npx -y "playwright@${PLAYWRIGHT_VERSION}" install-deps chromium \
+ && rm -rf /var/lib/apt/lists/* \
+ && npm cache clean --force
 
 # renovate-config-validator, for lint.yml's "Renovate config" step.
 RUN npm install -g --no-fund --no-audit "renovate@${RENOVATE_VERSION}" \

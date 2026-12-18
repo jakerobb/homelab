@@ -17,7 +17,11 @@
 #
 # The NetworkPolicy in manifests/arc-runners/ selects every pod in the
 # arc-runners namespace, so it already covers these pods (DNS and public
-# internet only). The listener runs in arc-systems with the other scale set's.
+# internet only). These pods also get manifests/arc-runners-restock-radar/
+# networkpolicy.yaml, by their homelab.jakerobb.org/runner-pool label: the
+# Gateway, for the end-to-end tests against PR previews
+# (docs/restock-radar-previews.md). The listener runs in arc-systems with the
+# other scale set's.
 #
 # Wave 1, like arc-runners: after arc-controller (CRDs) and external-secrets-config.
 apiVersion: argoproj.io/v1alpha1
@@ -66,6 +70,11 @@ spec:
                     limits:
                       memory: 128Mi
           template:
+            metadata:
+              labels:
+                # Selects these pods for manifests/arc-runners-restock-radar/
+                # networkpolicy.yaml; the homelab scale set's don't have it.
+                homelab.jakerobb.org/runner-pool: restock-radar
             spec:
               automountServiceAccountToken: false
               nodeSelector:
@@ -95,6 +104,11 @@ spec:
                       value: /cache/go/build
                     - name: npm_config_cache
                       value: /cache/npm
+                    # Playwright's browsers, for the end-to-end tests. The
+                    # image has their system libraries; the browser itself
+                    # follows restock-radar's Playwright version.
+                    - name: PLAYWRIGHT_BROWSERS_PATH
+                      value: /cache/ms-playwright
                   volumeMounts:
                     - name: ci-cache
                       mountPath: /cache

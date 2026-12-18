@@ -36,6 +36,27 @@ denies them with a 403.
   emptyDir.
 - **Behind Authelia**, like production: a preview has the whole database.
 
+## End-to-end tests
+
+restock-radar's CI runs its Playwright suite against each labelled PR's
+preview (restock-radar's `e2e/README.md`), from its in-cluster runners, since
+the previews' hostnames resolve to the Gateway's LAN address. Two pieces here
+let it in:
+
+- **Network:** the runner pods get one more policy,
+  [`manifests/arc-runners-restock-radar/networkpolicy.yaml`](../manifests/arc-runners-restock-radar/networkpolicy.yaml),
+  allowing the Gateway. The previews' own policy still takes connections
+  from the Gateway only, so the runners can't skip Authelia.
+- **Authelia:** a `preview-e2e` user, whose password CI sends as HTTP Basic
+  auth. That only ever counts as one factor, and one rule allows it:
+  preview hostnames, from pod addresses. Every other rule wants two factors,
+  so the password opens previews and nothing else, and only from inside the
+  cluster. Its password is a restock-radar repo secret, which GitHub doesn't
+  give to workflows from forks.
+
+The runner image has Chromium's system libraries; the browser downloads into
+the scale set's cache volume.
+
 ## Setup (once)
 
 1. Create a fine-grained GitHub PAT on `jakerobb/restock-radar` only, with
@@ -44,6 +65,31 @@ denies them with a 403.
 2. After restock-radar's first preview build, make the GHCR package
    `restock-radar-preview` public (its Package settings), so the cluster can
    pull it without credentials.
+3. For the end-to-end tests, make the `preview-e2e` Authelia user. Generate a
+   password and its hash in one go:
+
+   ```bash
+   ssh rpi5-1.lan kubectl -n authelia exec authelia-0 -- authelia crypto hash generate argon2 --random
+   ```
+
+   Add the user to the `users_database.yml` in the `authelia-users-database`
+   item's notes (homelab-k8s vault), with the printed digest and no groups:
+
+   ```yaml
+     preview-e2e:
+       disabled: false
+       displayname: 'restock-radar e2e tests'
+       password: '<digest>'
+       email: 'preview-e2e@jakerobb.org'
+   ```
+
+   Then force the Secret's sync and restart Authelia, as in
+   [Access](access.md). Store the printed password as restock-radar's
+   `PREVIEW_E2E_PASSWORD` Actions secret:
+
+   ```bash
+   gh secret set PREVIEW_E2E_PASSWORD -R jakerobb/restock-radar
+   ```
 
 ## Maintenance
 

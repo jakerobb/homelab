@@ -5,7 +5,9 @@
 # denied outright, since runners only ever dial out.
 #
 # Applied by the arc-runners Application (argocd/apps/arc-runners/), into the
-# arc-runners namespace.
+# arc-runners namespace. restock-radar's runners get one more policy on top
+# (manifests/arc-runners-restock-radar/networkpolicy.yaml): the Gateway, for
+# its end-to-end tests against PR previews.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
