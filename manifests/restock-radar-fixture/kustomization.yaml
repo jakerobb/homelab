@@ -7,7 +7,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - networkpolicy.yaml
-  - backups-volume.yaml
+  - prod-db-volume.yaml
   - cronjob.yaml
 configMapGenerator:
   - name: restock-radar-fixture-script

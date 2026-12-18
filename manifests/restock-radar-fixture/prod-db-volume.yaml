@@ -1,0 +1,41 @@
+# Read-only access to restock-radar's nightly backups, the same NFS share the
+# PR previews mount (manifests/restock-radar-preview/shared/prod-db-volume.yaml).
+# A PersistentVolume binds one claim, so this namespace needs its own static PV
+# for the share. Retain, so deleting the claim never touches the share. If the
+# restock-radar-backups PVC is ever recreated, update the path here as well as
+# there (from the new PV's spec.csi.volumeAttributes).
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: restock-radar-fixture-backups
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes: ["ReadOnlyMany"]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions:
+    - nfsvers=4.2
+    - noatime
+    # Same as democratic-csi's hexos-nfs volumes.
+    - context=system_u:object_r:ephemeral_t:s0
+  nfs:
+    server: 192.168.102.33
+    path: /mnt/data/k8s-nfs/pvc-80eed3a0-9172-45ac-bb30-f520cbe90486
+    readOnly: true
+  claimRef:
+    namespace: restock-radar-fixture
+    name: restock-radar-backups
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: restock-radar-backups
+  namespace: restock-radar-fixture
+spec:
+  storageClassName: ""
+  volumeName: restock-radar-fixture-backups
+  accessModes: ["ReadOnlyMany"]
+  resources:
+    requests:
+      storage: 1Gi

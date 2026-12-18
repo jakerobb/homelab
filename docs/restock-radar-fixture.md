@@ -15,7 +15,7 @@ describes the fixture and the tests.
 |---|---|
 | [`argocd/apps/restock-radar-fixture/application.yaml`](../argocd/apps/restock-radar-fixture/application.yaml) | The Application. |
 | [`manifests/restock-radar-fixture/cronjob.yaml`](../manifests/restock-radar-fixture/cronjob.yaml) | Mondays at 5am. An init container runs restock-radar's own image, `fixture make --out /work/fixture.sql /backups` (the newest backup); then [`refresh.py`](../manifests/restock-radar-fixture/refresh.py) commits it and opens or updates the pull request. |
-| [`manifests/restock-radar-fixture/backups-volume.yaml`](../manifests/restock-radar-fixture/backups-volume.yaml) | Read-only access to the backups share: a static PV of its own, as the previews have. |
+| [`manifests/restock-radar-fixture/prod-db-volume.yaml`](../manifests/restock-radar-fixture/prod-db-volume.yaml) | Read-only access to the backups share: a static PV of its own, as the previews have. |
 | [`manifests/restock-radar-fixture/networkpolicy.yaml`](../manifests/restock-radar-fixture/networkpolicy.yaml) | No ingress; egress to `api.github.com` only. |
 | [`manifests/external-secrets-config/restock-radar-fixture.yaml`](../manifests/external-secrets-config/restock-radar-fixture.yaml) | The GitHub token. |
 
@@ -95,4 +95,4 @@ out.
 - **Can't reach GitHub:** `hubble observe -n restock-radar-fixture --verdict
   DROPPED`. GitHub's API must still be `api.github.com`.
 - **The backups path:** if the `restock-radar-backups` PVC is ever recreated,
-  update `backups-volume.yaml`'s NFS path here as well as the previews'.
+  update `prod-db-volume.yaml`'s NFS path here as well as the previews'.
