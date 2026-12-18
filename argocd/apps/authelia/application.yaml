@@ -174,7 +174,17 @@ spec:
               - domain: 'restock-radar.jakerobb.org'
                 policy: 'two_factor'
               # Every restock-radar PR preview's two hostnames
-              # (docs/restock-radar-previews.md).
+              # (docs/restock-radar-previews.md). First, the end-to-end tests'
+              # user: CI on restock-radar's in-cluster runners sends its
+              # password as HTTP Basic auth, which only ever counts as one
+              # factor, so this is the one rule it can pass. Only from pod
+              # addresses (Authelia sees the runner pod's own IP through the
+              # Gateway), so the password is no use from the LAN.
+              - domain_regex: '^pr\d+-restock-radar(-dev)?\.jakerobb\.org$'
+                subject: 'user:preview-e2e'
+                networks:
+                  - '10.244.0.0/16'
+                policy: 'one_factor'
               - domain_regex: '^pr\d+-restock-radar(-dev)?\.jakerobb\.org$'
                 policy: 'two_factor'
               - domain: 'mathfacts.jakerobb.org'
