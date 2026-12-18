@@ -42,7 +42,7 @@ spec:
           # Pinned by digest as well as tag: the app's date tags are UTC days,
           # and a second publish on the same day moves the tag, which would
           # change nothing here and leave nodes running their cached image.
-          image: docker.io/jakerobb/restock-radar:20261218153323@sha256:d2f3f15750e6552c1822c0ed4a6744ae1243b4d9bbf7bb58d143bc3a98e036ab
+          image: docker.io/jakerobb/restock-radar:20261218154718@sha256:842bd16504f6198c4686a37c6892d6254ffbe9df0fc354c7f56d59069cb092c3
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
