@@ -41,14 +41,15 @@ spec:
             seccompProfile:
               type: RuntimeDefault
           initContainers:
-            # `fixture make` with a directory uses its newest backup. Same image
-            # as manifests/restock-radar/deployment.yaml, so Renovate bumps both
-            # together: it is the code that wrote these backups, so it knows
-            # every table in them. An image too old to have `fixture` treats it
+            # `fixture make` with a directory uses its newest backup. The same
+            # image as manifests/restock-radar/deployment.yaml, which Renovate
+            # bumps along with it (pinned ahead of it at first, to the first
+            # release with `fixture make --out`): the code that writes these
+            # backups, so it knows every table in them. An image too old to have `fixture` treats it
             # as an unknown argument and starts the server, which finds no
             # config here and exits 1.
             - name: make
-              image: docker.io/jakerobb/restock-radar:20261218170849@sha256:58468bdb8972f6d2f21b1543e1a6e48349fca1b13e004c03c2bc893c99787f2a
+              image: docker.io/jakerobb/restock-radar:20261218174056@sha256:bb96a27515e315c34e983c9e27fbe6aa685b78ba4fec4f80fcc3bf4597e7a257
               args: [fixture, make, --out, /work/fixture.sql, /backups]
               securityContext:
                 allowPrivilegeEscalation: false
