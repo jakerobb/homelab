@@ -110,7 +110,11 @@ wait_cycle_end() {
     CYCLE_END=$first
     return
   fi
-  log "last poll cycle ended ${age}s ago; waiting for the next one to finish (usually within 6 min; longer if the pod just started, or the store is backing us off)"
+  if (( first > 0 )); then
+    log "last poll cycle ended ${age}s ago; waiting for the next one to finish (usually within 6 min, longer if the store is backing us off)"
+  else
+    log "no poll cycle has finished since the pod started; waiting for its first (about 6 min after the start)"
+  fi
   deadline=$(( now + CYCLE_WAIT_MAX ))
   while :; do
     sleep 2

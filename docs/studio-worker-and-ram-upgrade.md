@@ -407,6 +407,45 @@ Backups need no thought: the stand-in's `/backups` is a throwaway `emptyDir`, th
 stop for the window, and `finish` puts the newest database back on the real volume. The pre-outage database is kept
 next to it in `/data/.pre-outage` on the `restock-radar-data` volume, in case the copy back needs undoing.
 
+### Checking that restock-radar is healthy
+
+There are two questions here, and the usual signals answer only the first.
+
+**Is it up?** Kubernetes and ArgoCD can tell you. On the jump box:
+
+```bash
+kubectl -n restock-radar rollout status deploy/restock-radar --timeout=10s
+```
+
+```bash
+kubectl -n argocd get app restock-radar -o jsonpath='{.status.sync.status} {.status.health.status}{"\n"}'
+```
+
+Expect `successfully rolled out` and `Synced Healthy`. During the outage the stand-in is what runs, so check
+`deploy/restock-radar-standby` instead, and ignore ArgoCD: its controller is stopped, so its status is stale. Neither
+proves the store is being checked: the readiness and liveness probes hit `/health`, which
+answers `200` as soon as the HTTP server is listening, whether or not the poller has ever run.
+
+**Is it polling?** `/health` also carries `last_poll`, when the last full cycle finished. Read it through the API
+server's Service proxy. That reaches whichever copy is running (the stand-in carries the label the Service selects),
+and it needs nothing inside a container:
+
+```bash
+kubectl get --raw /api/v1/namespaces/restock-radar/services/restock-radar:http/proxy/health | jq -r 'if .last_poll then "last poll \((now - (.last_poll | sub("\\.[0-9]+"; "") | fromdateiso8601)) | floor)s ago" else "no poll cycle finished since the pod started" end'
+```
+
+- **Healthy:** under about 600 seconds. Cycles finish every 5 to 7 minutes: a 4 to 6 minute wait plus the cycle itself.
+- **Just started:** "no poll cycle finished since the pod started" is normal for about 6 minutes after a pod starts,
+  since its first cycle reads every page. Check again after that.
+- **Not polling:** over 600 seconds, or still no cycle 10 minutes after a start. Look at the pod's logs for `WARN` and
+  `ERROR` lines; a store that's rate limiting stretches the cycles (by up to 8x) and logs that it's backing off.
+
+The full metrics are on the same route (`.../services/restock-radar:http/proxy/metrics`), for example
+`restock_radar_notifications_total`. Don't use `kubectl exec` for any of this. The restock-radar image is distroless,
+with no shell, `wget` or `ls`, and the Prometheus container has no `wget` either: a check built on either fails
+silently, and looks just like a stalled poller (it cost about 10 minutes of false alarm on 2026-12-17). Prometheus
+itself is also no help right after an outage, since it has a gap and comes back last.
+
 ### 3.0 Beforehand
 
 - **Test the used SODIMMs** before they go anywhere near the NAS: memtest86+, at least two full passes. Ideally do this
@@ -711,7 +750,10 @@ current before trusting the child apps (an out-of-date root once gave a false al
 kubectl -n argocd scale statefulset argocd-application-controller --replicas=1
 ```
 
-The volumes all reattach at once, and Prometheus and ClickHouse can take several minutes. Then:
+The volumes all reattach at once, and Prometheus and ClickHouse can take several minutes. Expect a brief
+"[No data] Restock Radar stalled" once Alertmanager is back: Prometheus has a gap, and the restarted restock-radar
+reports no cycle until its first one finishes. It cleared within about 10 minutes on 2026-12-17. To tell that apart
+from a real stall, see [Checking that restock-radar is healthy](#checking-that-restock-radar-is-healthy). Then:
 
 - No `Failed` or `Pending` pods; every app Synced and Healthy; only `Watchdog` firing; silence removed.
 - Nothing left at zero replicas or suspended that shouldn't be:
@@ -727,6 +769,8 @@ for n in 31 34 35 36; do echo "$n:"; talosctl -n 192.168.102.$n dmesg | grep -E 
 ```
 
 - Prometheus is scraping, SigNoz is ingesting, Home Assistant is responding, the ntfy test notification arrives.
+- restock-radar is polling again: see [Checking that restock-radar is healthy](#checking-that-restock-radar-is-healthy).
+  Its first cycle after the hand-back takes about 6 minutes.
 - **Resume the Healthchecks.io check** and confirm it turns green within about 10 minutes (Alertmanager's `Watchdog`
   pings it every 5).
 
