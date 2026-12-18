@@ -1,0 +1,8 @@
+# Enforces the `restricted` Pod Security Standard, as restock-radar's own
+# namespace and the previews' do; the job meets it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: restock-radar-fixture
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
