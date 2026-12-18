@@ -1,0 +1,126 @@
+# Weekly: makes restock-radar's end-to-end test fixture from the newest nightly
+# backup and proposes it to jakerobb/restock-radar as a pull request. Its e2e
+# check then says whether the code copes with the newest data. See
+# docs/restock-radar-fixture.md.
+#
+# Two steps, so the unscrubbed backup never meets the GitHub token: the init
+# container (restock-radar's own image, no token, no network beyond the
+# namespace's GitHub-only egress) writes the scrubbed fixture into an emptyDir;
+# the main container (the token, no backups mounted) commits it.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: restock-radar-fixture
+  namespace: restock-radar-fixture
+spec:
+  # Monday 5am: the newest backup is Sunday's (they're taken at 17:28 UTC), and
+  # the pull request is waiting at the start of the week.
+  schedule: "0 5 * * 1"
+  timeZone: America/Detroit
+  concurrencyPolicy: Forbid
+  # Explicit so ArgoCD self-heal un-suspends it after a maintenance runbook
+  # patches suspend: true (an omitted field is never diffed or restored).
+  suspend: false
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # A failure fails the Job, which kube-prometheus-stack's KubeJobFailed
+      # alert reports; next week's run tries again.
+      backoffLimit: 0
+      activeDeadlineSeconds: 900
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            # `fixture make` with a directory uses its newest backup. Same image
+            # as manifests/restock-radar/deployment.yaml, so Renovate bumps both
+            # together: it is the code that wrote these backups, so it knows
+            # every table in them. An image too old to have `fixture` treats it
+            # as an unknown argument and starts the server, which finds no
+            # config here and exits 1.
+            - name: make
+              image: docker.io/jakerobb/restock-radar:20261218170849@sha256:58468bdb8972f6d2f21b1543e1a6e48349fca1b13e004c03c2bc893c99787f2a
+              args: [fixture, make, --out, /work/fixture.sql, /backups]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 64Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+                  readOnly: true
+                - name: work
+                  mountPath: /work
+                # The scrubbed copy of the backup, before it's written out.
+                - name: tmp
+                  mountPath: /tmp
+          containers:
+            - name: refresh
+              # Same image as eso-restarter's: the script is stdlib only.
+              image: docker.io/library/python:3.15.3-alpine3.24@sha256:8dd93c7c85ffa0a934cdbc771f47a0ed90866abb0a0a06ecc3a158764db1d9f1
+              command: [python3, /app/refresh.py]
+              env:
+                # "true" reports what it would propose without changing anything.
+                - name: DRY_RUN
+                  value: "false"
+                - name: FIXTURE
+                  value: /work/fixture.sql
+                - name: REPO
+                  value: jakerobb/restock-radar
+                - name: BRANCH
+                  value: fixture-refresh
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+                - name: GITHUB_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: restock-radar-fixture-github
+                      key: token
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - name: script
+                  mountPath: /app
+                  readOnly: true
+                - name: work
+                  mountPath: /work
+                  readOnly: true
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: restock-radar-backups
+                readOnly: true
+            - name: work
+              emptyDir:
+                sizeLimit: 128Mi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 512Mi
+            - name: script
+              configMap:
+                name: restock-radar-fixture-script

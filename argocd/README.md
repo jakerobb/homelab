@@ -2330,6 +2330,14 @@ curl -s localhost:8080/metrics | grep -E 'push_(syncs|deliveries)_total|last_pus
   and `pr<N>-restock-radar-dev.jakerobb.org`, from the
   [`restock-radar-preview`](apps/restock-radar-preview/applicationset.yaml)
   ApplicationSet. See [Restock Radar PR previews](../docs/restock-radar-previews.md).
+- **Test fixture refresh (added 2026-12-18).** Weekly, the
+  [`restock-radar-fixture`](apps/restock-radar-fixture/application.yaml)
+  CronJob makes restock-radar's end-to-end test fixture from the newest backup
+  and opens a pull request with it. It runs here, not as a scheduled workflow,
+  because the scrubbing reads the unscrubbed backup (the subscribers' push
+  keys), which nothing a public repo's pull request can steer may touch; the
+  ARC runners can be. See
+  [Restock Radar test fixture refresh](../docs/restock-radar-fixture.md).
 
 ## NetworkOptimizer (migrated from Docker Compose, 2026-09-28)
 

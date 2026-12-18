@@ -1,0 +1,24 @@
+# The GitHub token the restock-radar-fixture CronJob
+# (manifests/restock-radar-fixture/) commits the new fixture and opens its pull
+# request with. A fine-grained PAT on jakerobb/restock-radar only, with
+# "Contents: Read and write" and "Pull requests: Read and write" (and the
+# "Metadata: Read-only" that comes with them), in 1Password as
+# restock-radar-fixture-github, field token. A PAT and not an Actions token:
+# GitHub runs no workflows for pull requests an Actions token opens, and the
+# point is the e2e check.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: restock-radar-fixture-github
+  namespace: restock-radar-fixture
+spec:
+  refreshInterval: 24h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: restock-radar-fixture-github
+  data:
+    - secretKey: token
+      remoteRef:
+        key: restock-radar-fixture-github/token
