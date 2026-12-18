@@ -337,7 +337,9 @@ If it wedges anyway, see [Restarting a wedged VM](#restarting-a-wedged-vm).
 - The outage ran from about 19:14 to 00:08, most of it memtest: two passes of memtest86+ on 62.7 GB took about 4
   hours (the first, shorter pass about an hour). Budget for that, or start it before the evening.
 - The carve-out worked. restock-radar and ntfy stayed up throughout; the hand-overs took 5 and 11 seconds. The first
-  rehearsal failed on the stand-in's progress deadline (fixed in the script).
+  rehearsal failed on the stand-in's progress deadline (fixed in the script). A rehearsal on 2026-12-17, after
+  restock-radar gained its one-minute hot passes and push alerts, took 5 seconds out and 14 back, with the copy back
+  done 4 seconds after the cycle ended (first attempt).
 - Pausing the Healthchecks.io check before Alertmanager stopped didn't hold: a ping un-pauses it (3.2 now says when).
 - SigNoz's ClickHouse StatefulSet stayed at 0 after Argo came back and needed scaling up by hand (3.9).
 - Home Assistant, zigbee2mqtt and mosquitto all have PVCs, so Zigbee lights and smart switches don't respond for the
@@ -370,21 +372,33 @@ Pi worker keep running the non-PVC pods.
   self-heal would otherwise scale the real ones straight back up, so `start` and `finish` refuse to run while the
   controller is up.
 - **What's lost.** ntfy's message cache (12 hours of recent messages, for clients that were offline) is recreated
-  empty. restock-radar keeps its database, which is a few MB: 0.6 MB, plus a write-ahead log that was 4 MB on
-  2026-11-12, so the script always copies the `-wal` file along with the `.db`. Anything the stand-in learns during the
-  outage is copied back by `finish`.
+  empty. restock-radar keeps its database, which is tens of MB (45 MB on 2026-12-17, up from 0.6 MB on 2026-11-12),
+  and the script always copies the `-wal` file along with the `.db`. The copy still takes about a second. Anything
+  the stand-in learns during the outage is copied back by `finish`.
+- **A fresh pod's first cycle is slow.** Which pages are unchanged or missing is remembered only in memory, so the
+  first cycle after any start reads everything: about 150 fetches and 6 minutes on 2026-12-17, against much less
+  normally. The stand-in's first cycle is that slow, and so is the real pod's after `finish`. Neither misses
+  anything, since a full cycle reads every page.
 - **What it deliberately leaves out.** Authelia: it holds the 2FA registrations, which aren't worth putting on a
   throwaway volume (they were lost once, in the 2026-09-15 migration), and the stock alerts don't go through it. The
   Home Assistant stack and everything else stay off.
-- **No skipped poll interval.** restock-radar sleeps for its poll interval plus or minus jitter *after* each cycle
-  finishes: 5 minutes plus or minus 1, so the gap between one cycle ending and the next starting is at least 4 minutes.
-  Both hand-overs (in `start`, and back in `finish`) wait for `restock_radar_last_cycle_timestamp_seconds` to change,
-  then stop one copy and start the other inside that gap. The stand-in pod is created ahead of time with an init
-  container that blocks until the database arrives, and its image is already pulled, so the hand-over itself is only:
-  scale the old one to 0 and wait for it to exit cleanly (SIGTERM checkpoints the WAL), stream the database through
-  `kubectl exec`, compare checksums, release the init container. It prints how long that took and warns past 150
-  seconds. Tested on 2026-11-12 against the live cluster without a hand-over (pod admission, pinning, image pull on the
-  Studio, `exec` into the init container, the copy and the checksum comparison all work; the copy took under a second).
+- **A 60-second window.** restock-radar runs a full cycle every 5 minutes plus or minus 1, and between cycles a hot
+  pass every minute over the category pages most likely to restock soon (restock-radar's
+  `src/internal/poller/hot.go`); the first hot pass comes a full minute after a cycle ends. Both hand-overs (in
+  `start`, and back in `finish`) wait for `restock_radar_last_cycle_timestamp_seconds` to change, then stop one copy
+  and start the other inside that minute. The stand-in pod is created ahead of time with an init container that
+  blocks until the database arrives, and its image is already pulled, so the hand-over itself is only: scale the old
+  one to 0 and wait for it to exit cleanly (SIGTERM checkpoints the WAL), stream the database through `kubectl exec`,
+  compare checksums, release the init container. It prints how long that took and warns past 45 seconds; the
+  2026-12-04 hand-overs took 5 and 11. Overrunning the window costs a hot pass or two but no alert: alerts are queued
+  in the database before they're sent, and whichever copy has the database next sends what's still queued. Tested on
+  2026-11-12 against the live cluster without a hand-over (pod admission, pinning, image pull on the Studio, `exec`
+  into the init container, the copy and the checksum comparison all work; the copy took under a second).
+- **`finish` copies from a running stand-in**, since its `emptyDir` goes with its pod. The stand-in still writes then:
+  hot passes, and the push service whenever it has something to send or a subscriber changes. A write during the
+  copy shows up as a checksum mismatch, and a write between the copy and the stand-in stopping would be lost (at
+  worst a duplicate alert or push later). So if the checksums differ, or the copy isn't done within 45 seconds of
+  the cycle ending, `finish` undoes it and tries again after the next cycle, up to three times.
 - **If a stand-in's pod is lost** (the Studio VM restarts, say) it comes back blocked in its init container, not with an
   empty database, so it can't silently re-baseline. `nas-outage.sh reseed` pushes the copy that `start` saved in
   `~/nas-outage/seed.tar` into it, which restores the state as of the hand-over.
@@ -392,6 +406,45 @@ Pi worker keep running the non-PVC pods.
 Backups need no thought: the stand-in's `/backups` is a throwaway `emptyDir`, the nightly NFS copies on the NAS simply
 stop for the window, and `finish` puts the newest database back on the real volume. The pre-outage database is kept
 next to it in `/data/.pre-outage` on the `restock-radar-data` volume, in case the copy back needs undoing.
+
+### Checking that restock-radar is healthy
+
+There are two questions here, and the usual signals answer only the first.
+
+**Is it up?** Kubernetes and ArgoCD can tell you. On the jump box:
+
+```bash
+kubectl -n restock-radar rollout status deploy/restock-radar --timeout=10s
+```
+
+```bash
+kubectl -n argocd get app restock-radar -o jsonpath='{.status.sync.status} {.status.health.status}{"\n"}'
+```
+
+Expect `successfully rolled out` and `Synced Healthy`. During the outage the stand-in is what runs, so check
+`deploy/restock-radar-standby` instead, and ignore ArgoCD: its controller is stopped, so its status is stale. Neither
+proves the store is being checked: the readiness and liveness probes hit `/health`, which
+answers `200` as soon as the HTTP server is listening, whether or not the poller has ever run.
+
+**Is it polling?** `/health` also carries `last_poll`, when the last full cycle finished. Read it through the API
+server's Service proxy. That reaches whichever copy is running (the stand-in carries the label the Service selects),
+and it needs nothing inside a container:
+
+```bash
+kubectl get --raw /api/v1/namespaces/restock-radar/services/restock-radar:http/proxy/health | jq -r 'if .last_poll then "last poll \((now - (.last_poll | sub("\\.[0-9]+"; "") | fromdateiso8601)) | floor)s ago" else "no poll cycle finished since the pod started" end'
+```
+
+- **Healthy:** under about 600 seconds. Cycles finish every 5 to 7 minutes: a 4 to 6 minute wait plus the cycle itself.
+- **Just started:** "no poll cycle finished since the pod started" is normal for about 6 minutes after a pod starts,
+  since its first cycle reads every page. Check again after that.
+- **Not polling:** over 600 seconds, or still no cycle 10 minutes after a start. Look at the pod's logs for `WARN` and
+  `ERROR` lines; a store that's rate limiting stretches the cycles (by up to 8x) and logs that it's backing off.
+
+The full metrics are on the same route (`.../services/restock-radar:http/proxy/metrics`), for example
+`restock_radar_notifications_total`. Don't use `kubectl exec` for any of this. The restock-radar image is distroless,
+with no shell, `wget` or `ls`, and the Prometheus container has no `wget` either: a check built on either fails
+silently, and looks just like a stalled poller (it cost about 10 minutes of false alarm on 2026-12-17). Prometheus
+itself is also no help right after an outage, since it has a gap and comes back last.
 
 ### 3.0 Beforehand
 
@@ -674,9 +727,10 @@ self-heal scales the real Deployments to 1 by itself, and a real restock-radar s
 would alert again on every change the stand-in already reported. This needs HexOS verified (3.8) and
 `talos-worker-1` uncordoned, since the real pods need their iSCSI volumes. The script restarts the real ntfy and only
 then removes its stand-in; mounts the NAS volume in a helper pod; waits for the stand-in's next poll cycle to finish;
-copies the database back (the old one is kept in `/data/.pre-outage`, and the copy is undone if the checksums
-differ); stops the stand-in; and starts the real restock-radar, all inside the four-minute gap. It compares the item
-and variant counts before and after, and warns past 150 seconds:
+copies the database back (the old one is kept in `/data/.pre-outage`, and the copy is undone and retried after the
+next cycle if the checksums differ or it finishes late); stops the stand-in; and starts the real restock-radar, all
+inside the minute before the first hot pass. It compares the item and variant counts before and after, and warns past
+45 seconds:
 
 ```bash
 ~/bin/nas-outage.sh finish --nas-up
@@ -696,7 +750,10 @@ current before trusting the child apps (an out-of-date root once gave a false al
 kubectl -n argocd scale statefulset argocd-application-controller --replicas=1
 ```
 
-The volumes all reattach at once, and Prometheus and ClickHouse can take several minutes. Then:
+The volumes all reattach at once, and Prometheus and ClickHouse can take several minutes. Expect a brief
+"[No data] Restock Radar stalled" once Alertmanager is back: Prometheus has a gap, and the restarted restock-radar
+reports no cycle until its first one finishes. It cleared within about 10 minutes on 2026-12-17. To tell that apart
+from a real stall, see [Checking that restock-radar is healthy](#checking-that-restock-radar-is-healthy). Then:
 
 - No `Failed` or `Pending` pods; every app Synced and Healthy; only `Watchdog` firing; silence removed.
 - Nothing left at zero replicas or suspended that shouldn't be:
@@ -712,6 +769,8 @@ for n in 31 34 35 36; do echo "$n:"; talosctl -n 192.168.102.$n dmesg | grep -E 
 ```
 
 - Prometheus is scraping, SigNoz is ingesting, Home Assistant is responding, the ntfy test notification arrives.
+- restock-radar is polling again: see [Checking that restock-radar is healthy](#checking-that-restock-radar-is-healthy).
+  Its first cycle after the hand-back takes about 6 minutes.
 - **Resume the Healthchecks.io check** and confirm it turns green within about 10 minutes (Alertmanager's `Watchdog`
   pings it every 5).
 

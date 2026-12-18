@@ -7,7 +7,6 @@ This list is in roughly priority order.
 - [Repair or replace the ClickHouse volume](repair-or-replace-the-clickhouse-volume.md)
 - [Let Network Optimizer fetch its block lists](let-network-optimizer-fetch-its-block-lists.md)
 - [Keep the Pi 5 NIC mitigation on the Pis](keep-the-pi-5-nic-mitigation-on-the-pis.md)
-- [Proxmox host updates and reboot](proxmox-host-updates-and-reboot.md)
 - [Dual-stack cluster (IPv4 + IPv6)](dual-stack-cluster-ipv4-and-ipv6.md)
 - [Secrets rotation (external systems)](secrets-rotation-external-systems.md)
 - **Security hardening (from the 2026-10-04 review).** A read-only review of the repo, the cluster and rpi5-1 found a solid baseline (Authelia default-deny with two-factor, pinned image tags, key-only SSH, protected `main`) and the gaps below. Each is its own small effort. What the review did *not* cover (UniFi's inter-VLAN firewall and any WAN port forwards, what Cloudflare exposes to the internet, Proxmox and TrueNAS/HexOS API exposure, and 2FA on the GitHub, 1Password, Cloudflare and UniFi accounts) still needs a separate look.
