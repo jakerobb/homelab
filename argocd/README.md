@@ -1189,14 +1189,19 @@ found three blind spots, so the `deploy-alerts` Application also holds these.
 - **A container that restarts now and then.** `KubePodCrashLooping` only
   fires on a continuous crash loop, and it was firing for about 14 minutes in total
   across 10 days that included an 11 hour OOM loop and a 26 minute crash loop.
-  `ContainerRestartingRepeatedly` fires on 3 restarts in 6 hours when the pod
+  `ContainerRestartingRepeatedly` fires on 3 restarts in 3 hours when the pod
   isn't in CrashLoopBackOff right now (that stays `KubePodCrashLooping`'s, so a
   real loop doesn't notify twice) and the container still exists. The existence
-  check (`kube_pod_container_info`) was added 2026-10-19: `increase()[6h]` keeps a
+  check (`kube_pod_container_info`) was added 2026-10-19: `increase()` keeps a
   replaced pod's series for the whole window, so Radar's four startup crashes
   (Authelia unreachable during the Talos upgrade, so its OIDC check failed) kept
   the alert firing, and re-notifying every 4h, for hours after a healthy pod had
-  replaced the crashed one.
+  replaced the crashed one. The check matches on pod name, not `uid`, on purpose:
+  a StatefulSet's replacement keeps its predecessor's name, so that pod's restarts
+  keep the alert up in case the replacement goes on restarting too. The window
+  went from 6 hours to 3 on 2026-12-18, after Authelia's OOM kills re-notified
+  four hours later, well after the fix had landed: an alert now clears before
+  Alertmanager's 4-hour repeat re-sends it.
 - **A CronJob that quietly stops.** `KubeJobFailed` reports a Job that failed;
   nothing noticed a schedule that was suspended, never fired or always failed.
   `CronJobNoRecentSuccess` (30 hours, for the daily ones: the Home Assistant,
