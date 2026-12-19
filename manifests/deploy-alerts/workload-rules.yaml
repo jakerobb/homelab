@@ -23,18 +23,23 @@ spec:
   groups:
     - name: workloads
       rules:
-        # 3 restarts in 6h. A pod that's in CrashLoopBackOff right now is left to
+        # 3 restarts in 3h. A pod that's in CrashLoopBackOff right now is left to
         # KubePodCrashLooping, so a real crash loop doesn't notify twice; this is
-        # for the ones that restart, recover and restart again. 6h rather than
-        # longer so the alert clears the same day. The container has to exist
-        # now: increase() over 6h still sees the series of a pod that was replaced
-        # after it restarted, so without the kube_pod_container_info check the
-        # alert kept firing (and re-notifying every 4h) for hours after a healthy
-        # replacement took over (Radar, 2026-10-19: four OIDC-startup crashes
-        # during the Talos upgrade, alerting until the old pod aged out).
+        # for the ones that restart, recover and restart again. 3h so the alert
+        # clears before Alertmanager's 4h repeat_interval re-sends it (with 6h,
+        # Authelia's OOM kills on 2026-12-18 re-notified four hours after a fix
+        # had already landed). The container has to exist now: increase() over
+        # the window still sees the series of a pod that was replaced after it
+        # restarted, so without the kube_pod_container_info check the alert kept
+        # firing for hours after a healthy replacement took over (Radar,
+        # 2026-10-19: four OIDC-startup crashes during the Talos upgrade,
+        # alerting until the old pod aged out). No uid in the match, on purpose:
+        # a StatefulSet's replacement keeps the old pod's name (authelia-0), and
+        # its predecessor's restarts should keep the alert up in case the
+        # replacement goes on restarting too.
         - alert: ContainerRestartingRepeatedly
           expr: |
-            increase(kube_pod_container_status_restarts_total[6h]) >= 3
+            increase(kube_pod_container_status_restarts_total[3h]) >= 3
             and on (namespace, pod, container)
             kube_pod_container_info
             unless on (namespace, pod, container)
@@ -45,7 +50,7 @@ spec:
           annotations:
             summary: Container {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} keeps restarting.
             description: >-
-              It has restarted 3 or more times in the last 6 hours but isn't
+              It has restarted 3 or more times in the last 3 hours but isn't
               crash-looping right now. Why it died last:
               `kubectl -n {{ $labels.namespace }} get pod {{ $labels.pod }} -o jsonpath='{.status.containerStatuses[*].lastState}'`
               (exit 137 is a kill, often OOMKilled; 255 a runtime or startup
