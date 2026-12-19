@@ -51,7 +51,7 @@ spec:
       containers:
         - name: unbound
           # renovate: datasource=docker depName=klutchell/unbound
-          image: docker.io/klutchell/unbound:v1.26.3@sha256:708f2bb58bf9e3939f01b2a56007fbf07a306b966188a651b783d9816135d1cc
+          image: docker.io/klutchell/unbound:v1.26.3@sha256:327a63933b64ec218b1e5908904ea84ba49995a04fff3b867f7c17e6bc754856
           imagePullPolicy: IfNotPresent
           # Runs as the image's own `unbound` user (101:102, owner of /var/unbound),
           # so it can't bind :53: kubernetes.conf moves it to 1053 and the Service
