@@ -23,6 +23,32 @@ These stay manual, on purpose, so they can be timed:
   which takes both Talos workers and HexOS down together.
 - **Debian point releases** (`trixie`, `trixie-updates`)
 
+## Maintenance cadence
+
+The manual updates are applied in a **monthly maintenance window**: a
+`full-upgrade` and a reboot (decided 2026-12-18). Rebooting this host takes
+HexOS down, and with it every Kubernetes PV, so it's done as rarely as is
+safe. Monthly is safe enough because the security fixes that apply without a
+reboot are already automatic, and the host's management interfaces aren't
+reachable from the internet. Proxmox ships a kernel update every week or
+two, so a monthly round batches two to four of them. Rebooting for each one
+would mean a storage outage every week or two.
+
+Go sooner, within a few days, for:
+
+- a kernel fix for something remotely exploitable (the network stack, say)
+- a KVM or QEMU fix for a VM escape
+- a Proxmox release note that asks for a reboot
+
+QEMU updates (`qemu-server`, `pve-qemu-kvm`) only reach a VM when that VM
+restarts, which doesn't need a host reboot. The `pve-*` management packages
+take effect when they're installed.
+
+The daily upgrade checker
+([`../.claude/skills/upgrade-checker/SKILL.md`](../.claude/skills/upgrade-checker/SKILL.md))
+stays quiet about this host's pending updates for 30 days after it boots,
+then reports maintenance as due.
+
 ## Install (done 2026-09-27)
 
 The repo isn't cloned on the Proxmox host, and it has no `sudo` (everything

@@ -95,9 +95,25 @@ waiting, including Docker three patches behind and a new kernel. List what's pen
 ```bash
 ssh jakerobb@rpi5-1.lan 'apt list --upgradable 2>/dev/null | tail -n +2; echo ---; ssh -o BatchMode=yes proxmox "apt list --upgradable 2>/dev/null | tail -n +2"'
 ```
-If either has non-security updates, report them in section 2 with the count per host, naming any kernel, Docker or
-Proxmox (`pve-*`, `proxmox-*`) packages, and say a reboot is needed when a kernel is among them. Pending `-security`
-packages are the daily `check.sh` cron's job (it mails), so only mention them if they're more than a day or two old.
+If rpi5-1 has non-security updates, report them in section 2 with the count, naming any kernel or Docker packages, and
+say a reboot is needed when a kernel is among them. Pending `-security` packages on either host are the daily
+`check.sh` cron's job (it mails), so only mention them if they're more than a day or two old.
+
+The Proxmox host is different: rebooting it takes HexOS, and with it every PV, down, so its updates are batched into a
+**monthly maintenance window** (see
+[`docs/proxmox-os-updates.md`](../../../docs/proxmox-os-updates.md#maintenance-cadence)). Proxmox ships updates every
+week or two, so there is nearly always something pending, and reporting it the day after a maintenance round is noise.
+Every maintenance round ends in a reboot, so the boot time is the date of the last one:
+```bash
+ssh jakerobb@rpi5-1.lan 'ssh -o BatchMode=yes proxmox "uptime -s; uname -r; ls /boot/vmlinuz-* | sed s,/boot/vmlinuz-,, | sort -V | tail -1"'
+```
+This prints the boot time, the running kernel, and the newest installed kernel.
+- **Booted less than 30 days ago:** don't report the Proxmox host's pending updates at all.
+- **Booted 30 or more days ago, and non-security updates are pending or the newest installed kernel isn't the running
+  one:** report it in section 2 as maintenance due. Give the boot date and how many days ago it was, the count of
+  pending updates, and any kernel, QEMU (`qemu-server`, `pve-qemu-kvm`) or other `pve-*`/`proxmox-*` packages. Say a
+  reboot is needed when a kernel is pending, or installed but not running.
+- **Booted 30 or more days ago, nothing pending, and the running kernel is the newest installed:** nothing to report.
 
 **Jump-box CLIs.** `kubectl` and `talosctl` on rpi5-1 are hand-installed binaries in `/usr/local/bin`, so nothing keeps
 them current (kubectl sat at v1.37.1 against a v1.37.4 cluster until 2026-12-17). Compare them with what the cluster
