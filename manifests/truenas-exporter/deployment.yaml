@@ -38,7 +38,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: truenas-exporter
-          image: docker.io/jakerobb/truenas-exporter:20261218173257@sha256:6b33a5eac3273e711373aee99067625d28c9a26d5cf79875d75c75c5718784be
+          image: docker.io/jakerobb/truenas-exporter:20261220145407@sha256:ab701a6432ad9da26aaecf27d98769aa756511057f9c4ee84695b20a8a8fd6fa
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
