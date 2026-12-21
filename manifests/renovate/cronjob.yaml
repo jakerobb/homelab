@@ -54,7 +54,7 @@ spec:
             # since) only when that fingerprint differs from the marker. The
             # marker is written last, so an interrupted copy is redone.
             - name: seed-containerbase
-              image: renovate/renovate:45.41.1@sha256:4fc8260d2d73f811c9e18b0feb6fca4fd5045c22736ac6ca93c6f934fe28a708
+              image: renovate/renovate:45.43.0@sha256:193f50d288815210859671372886505249b509f1ad4f6ea1c8dec9e432327dc6
               command:
                 - sh
                 - -euc
@@ -90,7 +90,7 @@ spec:
               # Pinned, not :latest — this tag is itself now tracked by the
               # kubernetes manager (see renovate.json), so Renovate will open
               # a PR against itself when a new version ships.
-              image: renovate/renovate:45.41.1@sha256:4fc8260d2d73f811c9e18b0feb6fca4fd5045c22736ac6ca93c6f934fe28a708
+              image: renovate/renovate:45.43.0@sha256:193f50d288815210859671372886505249b509f1ad4f6ea1c8dec9e432327dc6
               args:
                 - jakerobb/homelab
                 # The Go apps deployed from this repo (manifests/restock-radar/,
