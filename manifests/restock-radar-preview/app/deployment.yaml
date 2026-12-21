@@ -75,7 +75,7 @@ spec:
             - name: data
               mountPath: /data
         - name: snapshot
-          image: docker.io/jakerobb/restock-radar:20261221025723@sha256:e2f7a8ba58c75d03387cecb544821686838ca4834a0d45365a56266c8b187d94
+          image: docker.io/jakerobb/restock-radar:20261221042333@sha256:efc404c2b74d8693a82fa1a80fb43e9c2703c86f25fbc01678184227272b177d
           args:
             - snapshot
             - --config=/etc/restock-radar/config.yaml
@@ -101,7 +101,7 @@ spec:
               mountPath: /site
       containers:
         - name: restock-radar
-          image: docker.io/jakerobb/restock-radar:20261221025723@sha256:e2f7a8ba58c75d03387cecb544821686838ca4834a0d45365a56266c8b187d94
+          image: docker.io/jakerobb/restock-radar:20261221042333@sha256:efc404c2b74d8693a82fa1a80fb43e9c2703c86f25fbc01678184227272b177d
           env:
             - name: CONFIG_PATH
               value: /etc/restock-radar/config.yaml
