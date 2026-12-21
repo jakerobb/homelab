@@ -44,7 +44,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: nut-exporter
-          image: docker.io/jakerobb/nut-relay:20261217193016@sha256:353faec07956c927b2bc870e447d382f0758d3847b32562f77269ca5ecd75ed7
+          image: docker.io/jakerobb/nut-relay:20261220145343@sha256:baf5915dc8866be222f029fe870c4e57cbbc699e348456940dbfcd82f5e6e96e
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
