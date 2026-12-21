@@ -33,7 +33,7 @@ ARG ACTIONLINT_VERSION=v1.7.12
 # renovate: datasource=node-version depName=node
 ARG NODE_VERSION=26.15.1
 # renovate: datasource=npm depName=renovate
-ARG RENOVATE_VERSION=45.35.1
+ARG RENOVATE_VERSION=45.45.3
 # renovate: datasource=npm depName=playwright
 ARG PLAYWRIGHT_VERSION=1.66.1
 
