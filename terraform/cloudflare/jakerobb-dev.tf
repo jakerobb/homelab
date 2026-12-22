@@ -1,6 +1,6 @@
 # jakerobb.dev — personal website, moved from Hover 2026-09-26. The site and
-# its apps run on Linode (LKE) for now; see
-# docs/todo/ready/linode-workload-migration.md. Records copied from Hover's DNS, minus the dead SendGrid ones.
+# its apps run on Linode (LKE) for now, and are moving to R2 (jakerobb-dev-site.tf);
+# see docs/todo/ready/linode-workload-migration.md. Records copied from Hover's DNS, minus the dead SendGrid ones.
 # DNS-only (not proxied), same as it was at Hover.
 locals {
   jakerobb_dev_records = {
@@ -27,7 +27,8 @@ resource "cloudflare_zone" "jakerobb_dev" {
 }
 
 resource "cloudflare_dns_record" "jakerobb_dev" {
-  for_each = local.jakerobb_dev_records
+  # R2 has its own record for jakerobb.dev once the site is there.
+  for_each = { for k, r in local.jakerobb_dev_records : k => r if !(local.jakerobb_dev_site_live && r.name == "jakerobb.dev") }
 
   zone_id = cloudflare_zone.jakerobb_dev.id
   name    = each.value.name

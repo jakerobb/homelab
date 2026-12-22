@@ -15,7 +15,11 @@ isn't in here: its records belong to external-dns and cert-manager (see
   from the restock-radar repo). The zone was made by Cloudflare's
   registrar, so it's read with a data source, not managed. The deployment's side
   is in the restock-radar section of `argocd/README.md`.
-- `jakerobb.dev` — not yet; it moves last.
+- `jakerobb-dev.tf` — the `jakerobb.dev` zone and its records, most of which still point at Linode.
+- `jakerobb-dev-email.tf` — Email Routing for `jake@jakerobb.dev`.
+- `jakerobb-dev-site.tf` — the personal website on R2: its buckets (site, photos, and the
+  mini-apps its pages load), cache, header and redirect rules. The switch from Linode is
+  behind two flags; see [Moving jakerobb.dev to R2](#moving-jakerobbdev-to-r2).
 
 ## Auth
 
@@ -63,6 +67,28 @@ guard against a broken backend). On the jump box, after pulling the branch:
 ./terraform/cloudflare/tf.sh init
 ./terraform/cloudflare/tf.sh apply
 ```
+
+## Moving jakerobb.dev to R2
+
+Each step is its own PR or manual job, and the site stays on Linode until step 6.
+
+1. Merge `jakerobb-dev-site.tf` with both flags `false`. The apply creates three empty buckets and
+   puts `apps.jakerobb.dev` on one of them.
+2. In the Cloudflare dashboard (R2 → Manage API tokens), create two tokens, each with **Object Read
+   & Write**: one limited to `jakerobb-dev-apps`, for the `car-calculators` and
+   `network-designer` repos, and one limited to `jakerobb-dev-site`, for `jakerobb-dev`. In each repo,
+   set the secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, and the variable `R2_ENDPOINT`
+   (`./tf.sh output jakerobb_dev_r2_endpoint`).
+3. In each app's repo, run its `publish.yml` once for `beta` and once for `live`.
+4. Copy the photos to `jakerobb-dev-media`, with the same paths, then set
+   `jakerobb_dev_media_live = true`.
+5. Add **Zone · Single Redirect · Edit** to the API token above. Run `jakerobb-dev`'s `publish.yml` for `live`.
+6. Set `jakerobb_dev_site_live = true`. This deletes Linode's records for `jakerobb.dev`, then puts
+   the bucket there, so the site is down for the seconds in between, or until the apply is run
+   again if Cloudflare hasn't caught up. Afterwards, check that mail to `jake@jakerobb.dev` still
+   arrives: the bucket's record sits beside Email Routing's MX records.
+
+A missing page gets R2's plain 404, not the site's own: R2 can't serve a page of ours for one.
 
 ## Moving a domain from Hover
 
