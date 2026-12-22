@@ -123,19 +123,20 @@ jobs:
 
       # curl and the GraphQL API rather than `gh`: the runner image doesn't
       # ship the GitHub CLI, and native auto-merge has no REST endpoint.
-      - name: Enable auto-merge on the restock-radar PR
+      - name: Enable auto-merge on the image PRs
         env:
           GH_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
           api() { curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
 
-          # The image-bump branch is renovate/docker.io-jakerobb-restock-radar-<tag>.x
+          # The image-bump branches are renovate/docker.io-jakerobb-<image>-<tag>.x.
+          # Other apps' PRs wait for the CronJob's midday runs.
           prs=$(api "https://api.github.com/repos/$REPO/pulls?state=open&per_page=100" | jq -r '
-            .[] | select(.head.ref | startswith("renovate/docker.io-jakerobb-restock-radar-"))
+            .[] | select(.head.ref | test("^renovate/docker\\.io-jakerobb-(restock-radar|jakerobb-dev)-"))
                 | select(any(.labels[]; .name == "automerge")) | "\(.number) \(.node_id)"')
           if [ -z "$prs" ]; then
-            echo "No open restock-radar image PR (already merged, or Renovate saw no new tag)."
+            echo "No open restock-radar or jakerobb-dev image PR (already merged, or Renovate saw no new tag)."
             exit 0
           fi
 
