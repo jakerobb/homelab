@@ -16,7 +16,7 @@
 # returns that hostname to Linode, for as long as Linode is still there. See "Moving
 # jakerobb.dev to R2" in README.md for the order to do things in.
 locals {
-  jakerobb_dev_site_live  = false
+  jakerobb_dev_site_live  = true
   jakerobb_dev_media_live = true
 
   jakerobb_dev_buckets = {
