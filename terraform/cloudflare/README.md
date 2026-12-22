@@ -79,10 +79,12 @@ Each step is its own PR or manual job, and the site stays on Linode until step 6
    `network-designer` repos, and one limited to `jakerobb-dev-site`, for `jakerobb-dev`. In each repo,
    set the secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, and the variable `R2_ENDPOINT`
    (`./tf.sh output jakerobb_dev_r2_endpoint`).
-3. In each app's repo, run its `publish.yml` once for `beta` and once for `live`.
+3. In each app's repo, a push to `main` publishes its beta. Then run its **Promote to live** workflow, with the version
+   left blank.
 4. Copy the photos to `jakerobb-dev-media`, with the same paths, then set
    `jakerobb_dev_media_live = true`.
-5. Add **Zone · Single Redirect · Edit** to the API token above. Run `jakerobb-dev`'s `publish.yml` for `live`.
+5. Add **Zone · Single Redirect · Edit** to the API token above. Run `jakerobb-dev`'s **Promote to live**
+   workflow with the version shown in the corner of `beta.jakerobb.org`.
 6. Set `jakerobb_dev_site_live = true`. This deletes Linode's records for `jakerobb.dev`, then puts
    the bucket there, so the site is down for the seconds in between, or until the apply is run
    again if Cloudflare hasn't caught up. Afterwards, check that mail to `jake@jakerobb.dev` still

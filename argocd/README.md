@@ -385,7 +385,8 @@ Renovate PRs like everything else) — see the
   [`.github/workflows/renovate-on-publish.yml`](../.github/workflows/renovate-on-publish.yml) here. That workflow runs
   Renovate once against this repo, on an ARC runner using the Renovate CLI baked into the runner image (the pod can't
   reach the cluster or the LAN, only GitHub and the registries), and then enables GitHub's native auto-merge on the
-  resulting restock-radar image PR, so a merge to restock-radar becomes a deploy within minutes. **That auto-merge
+  resulting image PR, for restock-radar and for jakerobb.dev's beta, so a merge to either becomes a deploy within minutes.
+  math-facts and jakerobb-dev dispatch it too, but math-facts's PR waits for the midday runs. **That auto-merge
   ignores `automergeSchedule`:** it merges as soon as `lint` passes, at any hour or weekend, unlike the CronJob's midday
   runs above. Delete the workflow's last step to keep the 11am-2pm window. Because the pod has no containerbase volume,
   Renovate runs with `RENOVATE_BINARY_SOURCE=global` and can't update a Terraform lock file in this run; the CronJob still
@@ -3142,6 +3143,8 @@ the cluster: it's in a Cloudflare R2 bucket, set up in
 - **Same shape as [math-facts](#math-facts-new-deployed-2026-12-07):** static files in nginx-unprivileged, bare
   manifests, Authelia `two_factor` in front, a NetworkPolicy with nothing out, image bumps by Renovate, and a blackbox
   probe on the hostname.
+- **Going live:** the corner of each page shows the version. That repo's **Promote to live** workflow takes one and copies
+  the site out of its image to R2, without rebuilding it.
 - **Two parts come from elsewhere.** The car calculators and the network designer are built from their own repos, and the
   browser loads them from `https://apps.jakerobb.dev`. This site uses their `beta` releases and the real one uses `live`.
   If only those pages are broken, look there.
