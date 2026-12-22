@@ -12,12 +12,12 @@
 #     true: the photos.
 #   - jakerobb-dev-site, on jakerobb.dev once jakerobb_dev_site_live is true.
 #
-# Both flags are false until their buckets are filled. Setting one back to false
+# Each flag is false until its bucket is filled. Setting one back to false
 # returns that hostname to Linode, for as long as Linode is still there. See "Moving
 # jakerobb.dev to R2" in README.md for the order to do things in.
 locals {
   jakerobb_dev_site_live  = false
-  jakerobb_dev_media_live = false
+  jakerobb_dev_media_live = true
 
   jakerobb_dev_buckets = {
     apps  = { domain = "apps.jakerobb.dev", attach = true }
