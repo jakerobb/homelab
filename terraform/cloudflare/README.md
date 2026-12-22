@@ -32,6 +32,7 @@ Tokens → Create Token → Custom token):
 | | Zone · DNS · Edit |
 | | Zone · Cache Rules · Edit |
 | | Zone · Transform Rules · Edit |
+| | Zone · Single Redirect · Edit |
 | | Zone · Workers Routes · Edit |
 | | Account · Workers R2 Storage · Edit |
 | | Account · Workers Scripts · Edit |
