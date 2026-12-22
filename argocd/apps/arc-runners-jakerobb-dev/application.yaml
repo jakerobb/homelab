@@ -1,0 +1,133 @@
+# ARC runner scale sets for the repos behind jakerobb.dev: jakerobb-dev,
+# car-calculators and network-designer. They only run the jobs that upload to
+# Cloudflare R2, so that the R2 tokens can be limited to the home IP address.
+# Everything else in those repos, including all PR jobs, uses GitHub-hosted
+# runners. Workflows say `runs-on: arc-runner-<repo>`.
+#
+# A scale set is bound to one repo (see arc-runners-restock-radar/), so this is
+# the same chart three times, sharing one pod template through a YAML anchor.
+# Same runner image, controller and GitHub App credentials as the others; the
+# App has to be installed on each repo. No cache volume: jobs here hold
+# credentials, and a volume would let one job leave files for the next.
+#
+# The NetworkPolicy in manifests/arc-runners/ selects every pod in the namespace,
+# so it covers these: DNS and the public internet only.
+#
+# Wave 1, like arc-runners: after arc-controller (CRDs) and external-secrets-config.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-runners-jakerobb-dev
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  sources:
+    - repoURL: ghcr.io/actions/actions-runner-controller-charts
+      chart: gha-runner-scale-set
+      targetRevision: 0.15.1
+      helm:
+        releaseName: arc-runner-jakerobb-dev
+        valuesObject:
+          githubConfigUrl: https://github.com/jakerobb/jakerobb-dev
+          githubConfigSecret: arc-github-app
+          runnerScaleSetName: arc-runner-jakerobb-dev
+          minRunners: 0
+          # manifests/arc-runners-jakerobb-dev/pdb.yaml's minAvailable must be at
+          # least the total of all three, or runners past it become evictable
+          # mid-job.
+          maxRunners: 1
+          # See arc-runners/application.yaml: Helm `lookup` returns nothing
+          # under ArgoCD, so name the controller's ServiceAccount explicitly.
+          controllerServiceAccount:
+            namespace: arc-systems
+            name: arc-controller
+          listenerTemplate: &listener
+            spec:
+              containers:
+                - name: listener
+                  securityContext:
+                    runAsNonRoot: true
+                    runAsUser: 65532
+                    runAsGroup: 65532
+                    allowPrivilegeEscalation: false
+                  resources:
+                    requests:
+                      cpu: 10m
+                      memory: 32Mi
+                    limits:
+                      memory: 128Mi
+          template: &runner
+            spec:
+              automountServiceAccountToken: false
+              nodeSelector:
+                kubernetes.io/arch: amd64
+              containers:
+                - name: runner
+                  # Same image as arc-runners/; keep all the pins on the same tag.
+                  # renovate: datasource=docker depName=ghcr.io/jakerobb/homelab-arc-runner
+                  image: ghcr.io/jakerobb/homelab-arc-runner:1.120@sha256:42a68973bc0a19992cc1b2fa55592df7451ac0d634b87c80080ff62f6e3bb77e
+                  command: ["/home/runner/run.sh"]
+                  resources:
+                    requests:
+                      cpu: 500m
+                      memory: 1Gi
+                    limits:
+                      memory: 3Gi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop: ["ALL"]
+                    seccompProfile:
+                      type: RuntimeDefault
+    - repoURL: ghcr.io/actions/actions-runner-controller-charts
+      chart: gha-runner-scale-set
+      targetRevision: 0.15.1
+      helm:
+        releaseName: arc-runner-car-calculators
+        valuesObject:
+          githubConfigUrl: https://github.com/jakerobb/car-calculators
+          githubConfigSecret: arc-github-app
+          runnerScaleSetName: arc-runner-car-calculators
+          minRunners: 0
+          maxRunners: 1
+          controllerServiceAccount:
+            namespace: arc-systems
+            name: arc-controller
+          listenerTemplate: *listener
+          template: *runner
+    - repoURL: ghcr.io/actions/actions-runner-controller-charts
+      chart: gha-runner-scale-set
+      targetRevision: 0.15.1
+      helm:
+        releaseName: arc-runner-network-designer
+        valuesObject:
+          githubConfigUrl: https://github.com/jakerobb/network-designer
+          githubConfigSecret: arc-github-app
+          runnerScaleSetName: arc-runner-network-designer
+          minRunners: 0
+          maxRunners: 1
+          controllerServiceAccount:
+            namespace: arc-systems
+            name: arc-controller
+          listenerTemplate: *listener
+          template: *runner
+    - repoURL: https://github.com/jakerobb/homelab.git
+      targetRevision: main
+      path: manifests/arc-runners-jakerobb-dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m
+    syncOptions:
+      - CreateNamespace=true

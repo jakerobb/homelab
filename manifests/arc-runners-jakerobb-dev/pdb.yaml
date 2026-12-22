@@ -1,0 +1,25 @@
+# Keeps a node drain or the descheduler from killing an upload partway through.
+# Same reasoning and limits as manifests/arc-runners/pdb.yaml. One budget for the
+# three scale sets in argocd/apps/arc-runners-jakerobb-dev/, with minAvailable the
+# total of their maxRunners, so a runner is never voluntarily evictable; raise it
+# if any of those goes up.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: arc-runner-jakerobb-dev
+  namespace: arc-runners
+spec:
+  minAvailable: 3
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchExpressions:
+      - key: actions.github.com/scale-set-name
+        operator: In
+        values:
+          - arc-runner-jakerobb-dev
+          - arc-runner-car-calculators
+          - arc-runner-network-designer
+      - key: app.kubernetes.io/component
+        operator: In
+        values:
+          - runner
