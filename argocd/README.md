@@ -3131,6 +3131,22 @@ namespace and image are `math-facts`).
   ServiceMonitor: nginx exports no metrics, and there's nothing app-level to
   watch.
 
+## jakerobb-dev-beta (new, deployed 2026-12-22)
+
+The beta of [jakerobb.dev](https://github.com/jakerobb/jakerobb-dev): what's on that repo's `main`, before it goes to
+the real site. Deployed as [`apps/jakerobb-dev-beta/`](apps/jakerobb-dev-beta/application.yaml) →
+[`manifests/jakerobb-dev-beta/`](../manifests/jakerobb-dev-beta/), at `https://beta.jakerobb.org`. The real site isn't in
+the cluster: it's in a Cloudflare R2 bucket, set up in
+[`terraform/cloudflare/jakerobb-dev-site.tf`](../terraform/cloudflare/jakerobb-dev-site.tf).
+
+- **Same shape as [math-facts](#math-facts-new-deployed-2026-12-07):** static files in nginx-unprivileged, bare
+  manifests, Authelia `two_factor` in front, a NetworkPolicy with nothing out, image bumps by Renovate, and a blackbox
+  probe on the hostname.
+- **Two parts come from elsewhere.** The car calculators and the network designer are built from their own repos, and the
+  browser loads them from `https://apps.jakerobb.dev`. This site uses their `beta` releases and the real one uses `live`.
+  If only those pages are broken, look there.
+- **Photos** come from `https://media.jakerobb.dev`, the same as on the real site.
+
 ## Multus (added 2026-12-03)
 
 [Multus](https://github.com/k8snetworkplumbingwg/multus-cni) v4.3.2 (thick plugin) lets a pod have more than one
