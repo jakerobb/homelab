@@ -3481,6 +3481,21 @@ is a second one, registered to `jakerobb/restock-radar`. Its workflows say
 - **Docker jobs aren't here.** The pods have no Docker and are amd64-only, and
   restock-radar's image build is multi-arch.
 
+### Scale sets for jakerobb.dev's repos
+
+[`apps/arc-runners-jakerobb-dev/`](apps/arc-runners-jakerobb-dev/application.yaml) is three more, for `jakerobb-dev`,
+`car-calculators` and `network-designer`: `runs-on: arc-runner-<repo>`. They're one Application with the chart in it three
+times, sharing a pod template, and one
+[PodDisruptionBudget](../manifests/arc-runners-jakerobb-dev/pdb.yaml).
+
+- **Only for uploads to R2** (each repo's `publish.yml`), so the Cloudflare tokens can be limited to the home IP address.
+  All other jobs, including every PR's, are on GitHub-hosted runners. If the home IP changes, those jobs fail with a 403
+  until the tokens' filters are updated in the Cloudflare dashboard.
+- **The GitHub App must be installed on all three repos**, and each should require approval for every outside
+  contributor's workflows (Settings → Actions → General): the repos are public, and a fork's PR can name any runner.
+- **No cache volume,** unlike restock-radar's: these jobs hold credentials.
+- **A third pin of the runner image,** so Renovate opens three PRs for a new one; merge them together.
+
 ### Custom runner image
 
 On the stock runner image a warm lint job took ~92s, mostly setup: Node and the
