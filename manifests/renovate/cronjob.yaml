@@ -104,6 +104,12 @@ spec:
                 # The static site deployed from manifests/math-facts/: its npm
                 # dependencies, Actions pins and Dockerfile base images.
                 - jakerobb/math-facts
+                # jakerobb.dev, deployed from manifests/jakerobb-dev-beta/ and to
+                # R2, and the apps it loads: npm dependencies, Actions pins and
+                # Dockerfile base images.
+                - jakerobb/jakerobb-dev
+                - jakerobb/car-calculators
+                - jakerobb/network-designer
               env:
                 - name: RENOVATE_PLATFORM
                   value: github

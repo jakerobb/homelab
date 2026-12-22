@@ -95,6 +95,9 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: restock-radar-preview
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: jakerobb-dev-beta
   to:
     - group: ""
       kind: Service

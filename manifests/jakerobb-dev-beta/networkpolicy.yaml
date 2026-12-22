@@ -1,0 +1,31 @@
+# jakerobb-dev-beta: serves static files and talks to nothing. (The calculators
+# and network designer come from apps.jakerobb.dev, but it's the browser that
+# fetches them.) Same policies as math-facts/networkpolicy.yaml, which explains
+# them: only the Gateway and the kubelet's probes in, nothing out.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: jakerobb-dev-beta
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: jakerobb-dev-beta
+  namespace: jakerobb-dev-beta
+spec:
+  endpointSelector: {}
+  ingress:
+    - fromEntities:
+        - ingress
+        - remote-node
+        - host
+      toPorts:
+        - ports:
+            - port: '8080'
+              protocol: TCP

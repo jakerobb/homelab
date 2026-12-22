@@ -1,0 +1,75 @@
+# The beta of jakerobb.dev (github.com/jakerobb/jakerobb-dev): every push to its
+# main, before it goes to the real site, which is in a Cloudflare R2 bucket
+# (terraform/cloudflare/jakerobb-dev-site.tf). Static files served by
+# nginx-unprivileged, with no backend. So it's stateless: RollingUpdate, no PVC.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jakerobb-dev-beta
+  namespace: jakerobb-dev-beta
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  # nginx serving static files starts in about a second; 60s covers a cold
+  # image pull, same as searxng's.
+  progressDeadlineSeconds: 60
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: jakerobb-dev-beta
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: jakerobb-dev-beta
+    spec:
+      automountServiceAccountToken: false
+      # 101:101 is nginx-unprivileged's own nginx user.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: jakerobb-dev-beta
+          # Pinned by digest as well as tag, same as restock-radar's (the date
+          # tag can move with a second publish).
+          image: docker.io/jakerobb/jakerobb-dev:20261222174116@sha256:67ebbf3a8e7a09a5608378e985d3a4b64f7ef3f78eaed1e3a708ecad779faab5
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: http
+              containerPort: 8080
+          # /healthz is answered by nginx itself (the repo's nginx.conf).
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            # nginx writes its pid file and request-body/proxy temp files
+            # under /tmp (nginx-unprivileged's defaults); the rest of the
+            # filesystem is read-only.
+            - mountPath: /tmp
+              name: tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi

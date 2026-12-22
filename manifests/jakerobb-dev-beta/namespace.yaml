@@ -1,0 +1,8 @@
+# Explicit Namespace, same as math-facts/namespace.yaml, and like it this one
+# enforces the `restricted` Pod Security Standard.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: jakerobb-dev-beta
+  labels:
+    pod-security.kubernetes.io/enforce: restricted

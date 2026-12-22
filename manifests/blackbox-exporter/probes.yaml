@@ -39,6 +39,7 @@ spec:
           - https://keystone.jakerobb.org/
           - https://kvm.jakerobb.org/
           - https://mathfacts.jakerobb.org/
+          - https://beta.jakerobb.org/
           - https://modbus-relay.jakerobb.org/
           - https://modbus.jakerobb.org/
           - https://rack-led.jakerobb.org/
