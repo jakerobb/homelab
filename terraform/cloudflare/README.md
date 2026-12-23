@@ -15,11 +15,11 @@ isn't in here: its records belong to external-dns and cert-manager (see
   from the restock-radar repo). The zone was made by Cloudflare's
   registrar, so it's read with a data source, not managed. The deployment's side
   is in the restock-radar section of `argocd/README.md`.
-- `jakerobb-dev.tf` — the `jakerobb.dev` zone and its records, most of which still point at Linode.
+- `jakerobb-dev.tf` — the `jakerobb.dev` zone and the records that aren't for the website or email.
 - `jakerobb-dev-email.tf` — Email Routing for `jake@jakerobb.dev`.
 - `jakerobb-dev-site.tf` — the personal website on R2: its buckets (site, photos, and the
-  mini-apps its pages load), cache, header and redirect rules. The switch from Linode is
-  behind two flags; see [Moving jakerobb.dev to R2](#moving-jakerobbdev-to-r2).
+  mini-apps its pages load), cache, header and redirect rules. See
+  [Moving jakerobb.dev to R2](#moving-jakerobbdev-to-r2) for how it got there.
 
 ## Auth
 
@@ -71,7 +71,10 @@ guard against a broken backend). On the jump box, after pulling the branch:
 
 ## Moving jakerobb.dev to R2
 
-Each step is its own PR or manual job, and the site stays on Linode until step 6.
+This is done, and is kept as a record. Linode's DNS records have since been removed, so setting
+either flag back to `false` now takes that hostname down instead of returning it to Linode.
+
+Each step was its own PR or manual job, and the site stayed on Linode until step 6.
 
 1. Merge `jakerobb-dev-site.tf` with both flags `false`. The apply creates three empty buckets and
    puts `apps.jakerobb.dev` on one of them.

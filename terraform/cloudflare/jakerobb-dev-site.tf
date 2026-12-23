@@ -1,7 +1,7 @@
 # jakerobb.dev, the personal website, on Cloudflare R2: static files, published
-# by GitHub Actions. It replaces the copy on Linode, whose DNS records are in
-# jakerobb-dev.tf. The site's source is github.com/jakerobb/jakerobb-dev, and its
-# beta runs in the cluster (manifests/jakerobb-dev-beta/).
+# by GitHub Actions. It replaced the copy on Linode. The site's source is
+# github.com/jakerobb/jakerobb-dev, and its beta runs in the cluster
+# (manifests/jakerobb-dev-beta/).
 #
 # Three buckets, each on its own hostname:
 #   - jakerobb-dev-apps, on apps.jakerobb.dev: the car calculators and the network
@@ -12,9 +12,8 @@
 #     true: the photos.
 #   - jakerobb-dev-site, on jakerobb.dev once jakerobb_dev_site_live is true.
 #
-# Each flag is false until its bucket is filled. Setting one back to false
-# returns that hostname to Linode, for as long as Linode is still there. See "Moving
-# jakerobb.dev to R2" in README.md for the order to do things in.
+# Each flag was false until its bucket was filled. Setting one back to false takes
+# that hostname down: Linode's records are gone, so there's nothing to return it to.
 locals {
   jakerobb_dev_site_live  = true
   jakerobb_dev_media_live = true
@@ -48,8 +47,7 @@ resource "cloudflare_r2_bucket" "jakerobb_dev" {
 }
 
 # R2 adds the DNS record for each hostname itself. It can't while the hostname has
-# another one, which for jakerobb.dev means Linode's: jakerobb-dev.tf leaves those
-# out once the site is live, and depends_on has them deleted first.
+# another one, so don't add any of these to jakerobb-dev.tf.
 resource "cloudflare_r2_custom_domain" "jakerobb_dev" {
   for_each = { for k, b in local.jakerobb_dev_buckets : k => b if b.attach }
 
@@ -59,13 +57,11 @@ resource "cloudflare_r2_custom_domain" "jakerobb_dev" {
   zone_id     = cloudflare_zone.jakerobb_dev.id
   enabled     = true
   min_tls     = "1.2"
-
-  depends_on = [cloudflare_dns_record.jakerobb_dev]
 }
 
 # These rulesets only affect hostnames that go through Cloudflare, which the
-# DNS-only records for Linode don't. A zone has one ruleset per phase, so rules for
-# all three hostnames are together.
+# DNS-only records in jakerobb-dev.tf don't. A zone has one ruleset per phase, so
+# rules for all three hostnames are together.
 
 # Cloudflare caches by file extension, which leaves out HTML. This makes everything
 # eligible, for as long as each object's own Cache-Control says.
@@ -209,8 +205,8 @@ resource "cloudflare_ruleset" "jakerobb_dev_redirects" {
   ]
 }
 
-# Redirects need the hostname to go through Cloudflare, and *.jakerobb.dev points
-# straight at Linode. 100:: is Cloudflare's conventional address for "nothing here".
+# Redirects need the hostname to go through Cloudflare, so www needs a proxied
+# record. 100:: is Cloudflare's conventional address for "nothing here".
 resource "cloudflare_dns_record" "jakerobb_dev_www" {
   count = local.jakerobb_dev_site_live ? 1 : 0
 
