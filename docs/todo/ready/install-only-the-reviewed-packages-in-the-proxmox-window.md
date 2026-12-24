@@ -15,8 +15,8 @@ pve-daily-update.timer   OnCalendar=*-*-* 1:00   RandomizedDelaySec=5h   (any ti
 apt-daily.timer          OnCalendar=*-*-* 6,18:00 RandomizedDelaySec=12h (any time)
 ```
 
-`check` runs from 4:00 to 4:30 and `start` by 5:00. If either timer fires in between, which a 10 to 30 minute review
-leaves room for most months, the window installs versions nobody reviewed: a new `pve-qemu-kvm`, or a `pve-manager`
+`check` runs from 4:00 to 4:30 and `start` by 5:00. If either timer fires in between (a 10 to 30 minute gap against
+those spreads: roughly one window a year), the window installs versions nobody reviewed: a new `pve-qemu-kvm`, or a `pve-manager`
 minor release whose notes ask for a manual step. A kernel published in the meantime is still stopped by the 5-day age
 check, which runs again in `prepare`. Nothing else is.
 
