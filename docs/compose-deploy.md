@@ -76,8 +76,9 @@ open alerts.
 ### Host scripts outside `~/docker`
 
 Standalone scripts that run from cron on rpi5-1 but aren't in `docker-compose/` ride the same step 3, via the script's
-`HOST_FILES` table (repo path, destination, mode). Today that's `scripts/etcd-snapshot-backup.sh` and
-`scripts/unifi-gc-report.py` (to `~/bin/`, mode 700), plus the SOPS-encrypted secrets they use, `b2-etcd-backup.sops.yaml`,
+`HOST_FILES` table (repo path, destination, mode). Today that's `scripts/etcd-snapshot-backup.sh`,
+`scripts/unifi-gc-report.py`, `scripts/nas-outage/nas-outage.sh` and `scripts/proxmox-maintenance/proxmox-maintenance.py`
+(to `~/bin/`, mode 700), plus the SOPS-encrypted secrets they use, such as `b2-etcd-backup.sops.yaml`,
 `studio-unlock.sops.yaml` and `mbp-unlock.sops.yaml` (to `~/bin/secrets/`, mode 600, ciphertext only). To put another file under management, add a line to the table.
 
 - Same drift protection as above: a copy edited on the host is flagged, not overwritten.
