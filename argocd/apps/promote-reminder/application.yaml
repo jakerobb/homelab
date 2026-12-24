@@ -1,0 +1,27 @@
+# Own Application, same reasoning as pv-janitor's. The manifests are
+# Kustomize (for the script's configMapGenerator); see
+# manifests/promote-reminder/README.md for what the job does.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: promote-reminder
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/jakerobb/homelab.git
+    targetRevision: main
+    path: manifests/promote-reminder
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: promote-reminder
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m

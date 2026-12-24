@@ -1206,7 +1206,7 @@ found three blind spots, so the `deploy-alerts` Application also holds these.
 - **A CronJob that quietly stops.** `KubeJobFailed` reports a Job that failed;
   nothing noticed a schedule that was suspended, never fired or always failed.
   `CronJobNoRecentSuccess` (30 hours, for the daily ones: the Home Assistant,
-  Scrypted and change-detection backups, descheduler, pv-janitor and Renovate),
+  Scrypted and change-detection backups, descheduler, pv-janitor, promote-reminder and Renovate),
   `CronJobNoRecentSuccessFrequent` (1 hour, for eso-restarter's 5 minute
   schedule) and `CronJobNeverSucceeded`. Suspended CronJobs are exempt.
 - **Checked** before shipping: the two workload rules replayed against the
@@ -3144,7 +3144,8 @@ the cluster: it's in a Cloudflare R2 bucket, set up in
   manifests, Authelia `two_factor` in front, a NetworkPolicy with nothing out, image bumps by Renovate, and a blackbox
   probe on the hostname.
 - **Going live:** the corner of each page shows the version. That repo's **Promote to live** workflow takes one and copies
-  the site out of its image to R2, without rebuilding it.
+  the site out of its image to R2, without rebuilding it. If you forget,
+  [promote-reminder](../manifests/promote-reminder/README.md) sends an ntfy reminder after a day.
 - **Two parts come from elsewhere.** The car calculators and the network designer are built from their own repos, and the
   browser loads them from `https://apps.jakerobb.dev`. This site uses their `beta` releases and the real one uses `live`.
   If only those pages are broken, look there.

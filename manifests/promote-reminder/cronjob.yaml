@@ -1,0 +1,76 @@
+# Daily reminder to promote what's been on beta for a day; see README.md. At
+# 10:00, because it's for you to act on, unlike the overnight jobs. A failed run
+# surfaces through kube-prometheus-stack's KubeJobFailed alert, and no successful
+# run for 30 hours through CronJobNoRecentSuccess.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: promote-reminder
+  namespace: promote-reminder
+spec:
+  schedule: "0 10 * * *"
+  timeZone: America/Detroit
+  concurrencyPolicy: Forbid
+  # Explicit so ArgoCD self-heal un-suspends it after a maintenance runbook
+  # patches suspend: true (an omitted field is never diffed or restored).
+  suspend: false
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # A retry would repeat any reminder already sent. The script retries its
+      # own downloads.
+      backoffLimit: 0
+      activeDeadlineSeconds: 600
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          containers:
+            - name: promote-reminder
+              image: docker.io/library/python:3.15.3-alpine3.24@sha256:8dd93c7c85ffa0a934cdbc771f47a0ed90866abb0a0a06ecc3a158764db1d9f1
+              command: [python3, /app/promote-reminder.py]
+              env:
+                - name: WAIT_HOURS
+                  value: "24"
+                # For Renovate's updates to the site; see README.md.
+                - name: RENOVATE_WAIT_DAYS
+                  value: "7"
+                # "true" logs what it would do without notifying.
+                - name: DRY_RUN
+                  value: "false"
+                - name: SITE_BETA_URL
+                  value: http://jakerobb-dev-beta.jakerobb-dev-beta.svc.cluster.local:8080
+                # In-cluster Service, not the public hostname, same as
+                # pv-janitor. Same topic as alerts.
+                - name: NTFY_URL
+                  value: http://ntfy.ntfy.svc.cluster.local:8080/homelab-alerts
+                # For the dates in the message.
+                - name: TZ
+                  value: America/Detroit
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+              volumeMounts:
+                - name: script
+                  mountPath: /app
+                  readOnly: true
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 65534
+                runAsGroup: 65534
+                seccompProfile:
+                  type: RuntimeDefault
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 96Mi
+          volumes:
+            - name: script
+              configMap:
+                name: promote-reminder-script

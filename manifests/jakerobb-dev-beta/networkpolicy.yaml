@@ -1,7 +1,8 @@
 # jakerobb-dev-beta: serves static files and talks to nothing. (The calculators
 # and network designer come from apps.jakerobb.dev, but it's the browser that
 # fetches them.) Same policies as math-facts/networkpolicy.yaml, which explains
-# them: only the Gateway and the kubelet's probes in, nothing out.
+# them: only the Gateway and the kubelet's probes in, nothing out. Plus one of its
+# own: promote-reminder reads /version.json.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -25,6 +26,13 @@ spec:
         - ingress
         - remote-node
         - host
+      toPorts:
+        - ports:
+            - port: '8080'
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: promote-reminder
       toPorts:
         - ports:
             - port: '8080'
