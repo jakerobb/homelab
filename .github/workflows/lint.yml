@@ -55,6 +55,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: git ls-files -z '*.sh' | xargs -0 shellcheck
 
+      # The script that shuts most of the cluster down unattended. The tests
+      # run it against a simulated homelab, failing or killing it at every step.
+      - name: Proxmox maintenance tests
+        if: ${{ !cancelled() }}
+        run: python3 -m unittest discover -s scripts/proxmox-maintenance
+
       # The same build docs.jakerobb.org runs (manifests/docs/), but --strict:
       # a broken link, a missing anchor, or a Markdown file left out of the
       # nav fails the PR instead of quietly shipping.

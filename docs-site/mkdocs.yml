@@ -122,6 +122,7 @@ nav:
       - Upgrade checker routine: .claude/skills/upgrade-checker/SKILL.md
       - Rolling node change: .claude/skills/rolling-node-change/SKILL.md
       - etcd restore drill: .claude/skills/etcd-restore-drill/SKILL.md
+      - Proxmox maintenance routine: .claude/skills/proxmox-maintenance/SKILL.md
       - Improvement scout routine: .claude/skills/improvement-scout/SKILL.md
       - PoE switch firmware upgrade: docs/poe-switch-firmware-upgrade.md
       - Pi 5 U-Boot fix: talos/tools/uboot-fix/README.md
@@ -138,6 +139,7 @@ nav:
       - Proxmox (MS-A2):
           - Installing Proxmox: docs/proxmox-install.md
           - OS updates: docs/proxmox-os-updates.md
+          - Maintenance window: docs/proxmox-maintenance-window.md
           - Config backup: docs/proxmox-config-backup.md
           - Host metrics: docs/proxmox-host-metrics.md
       - HexOS:

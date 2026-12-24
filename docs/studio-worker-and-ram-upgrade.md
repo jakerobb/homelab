@@ -463,12 +463,8 @@ itself is also no help right after an outage, since it has a gap and comes back 
   so it goes to zero with the rest and the pings stop; the check emails 10 to 20 minutes later. Don't pause earlier:
   any ping un-pauses a Healthchecks.io check, so pausing while Alertmanager still runs is undone within 5 minutes
   (2026-12-04: paused before the scale-down, it re-armed and emailed). Resume it in 3.9.
-- **Put the carve-out script on the jump box and rehearse it.** The repo isn't checked out there, so copy the script
-  over (the same way as `~/bin/etcd-snapshot-backup.sh`):
-
-  ```bash
-  scp scripts/nas-outage/nas-outage.sh jakerobb@rpi5-1.lan:bin/
-  ```
+- **Rehearse the carve-out script.** It's on the jump box as `~/bin/nas-outage.sh`, kept in sync with `main` by the
+  [Compose auto-deploy](compose-deploy.md#host-scripts-outside-docker).
 
   Run `~/bin/nas-outage.sh plan` on the jump box: it checks that `talos-worker-studio` is Ready and schedulable, builds
   both stand-ins and server-side dry-runs them, and prints where the real pods are. Then do one full rehearsal while the

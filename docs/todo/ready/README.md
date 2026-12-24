@@ -3,6 +3,7 @@
 Cluster-readiness backlog — each of these is its own effort, meant to be tackled separately rather than all at once.
 This list is in roughly priority order.
 
+- [Rehearse and schedule the Proxmox maintenance window](rehearse-and-schedule-the-proxmox-maintenance-window.md)
 - [MacBook Pro host: finish the move to QEMU](macbook-pro-host-finish-the-move-to-qemu.md)
 - [Repair or replace the ClickHouse volume](repair-or-replace-the-clickhouse-volume.md)
 - [Back up the Matter server volume, then replace it](back-up-the-matter-server-volume-then-replace-it.md)

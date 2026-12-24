@@ -70,11 +70,15 @@ VALIDATORS = {}
 HOST_FILES = {
     "scripts/etcd-snapshot-backup.sh": ("~/bin/etcd-snapshot-backup.sh", 0o700),
     "scripts/unifi-gc-report.py": ("~/bin/unifi-gc-report.py", 0o700),
+    "scripts/nas-outage/nas-outage.sh": ("~/bin/nas-outage.sh", 0o700),
+    "scripts/proxmox-maintenance/proxmox-maintenance.py": ("~/bin/proxmox-maintenance.py", 0o700),
     # SOPS ciphertext (safe to copy). ~/bin/secrets must already be mode 700.
     "scripts/secrets/b2-etcd-backup.sops.yaml": ("~/bin/secrets/b2-etcd-backup.sops.yaml", 0o600),
     "scripts/secrets/studio-unlock.sops.yaml": ("~/bin/secrets/studio-unlock.sops.yaml", 0o600),
     "scripts/secrets/mbp-unlock.sops.yaml": ("~/bin/secrets/mbp-unlock.sops.yaml", 0o600),
     "scripts/secrets/healthchecks-etcd-backup.sops.yaml": ("~/bin/secrets/healthchecks-etcd-backup.sops.yaml", 0o600),
+    "scripts/secrets/healthchecks-proxmox-maintenance.sops.yaml": (
+        "~/bin/secrets/healthchecks-proxmox-maintenance.sops.yaml", 0o600),
 }
 
 # Repo-relative source -> (installed path, installer): root-owned installs this

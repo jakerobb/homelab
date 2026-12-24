@@ -115,6 +115,10 @@ This prints the boot time, the running kernel, and the newest installed kernel.
   reboot is needed when a kernel is pending, or installed but not running.
 - **Booted 30 or more days ago, nothing pending, and the running kernel is the newest installed:** nothing to report.
 
+If `ssh jakerobb@rpi5-1.lan '~/bin/proxmox-maintenance.py status'` shows a hold, or a run that was cut off or is stuck,
+report that whatever the boot date: no maintenance window runs until it's dealt with (see
+[`docs/proxmox-maintenance-window.md`](../../../docs/proxmox-maintenance-window.md#when-something-goes-wrong)).
+
 **Jump-box CLIs.** `kubectl` and `talosctl` on rpi5-1 are hand-installed binaries in `/usr/local/bin`, so nothing keeps
 them current (kubectl sat at v1.37.1 against a v1.37.4 cluster until 2026-12-17). Compare them with what the cluster
 runs:

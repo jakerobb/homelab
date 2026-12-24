@@ -28,7 +28,9 @@ These stay manual, on purpose, so they can be timed:
 The manual updates are applied in a **monthly maintenance window**: a
 `full-upgrade` and a reboot (decided 2026-12-18). Rebooting this host takes
 HexOS down, and with it every Kubernetes PV, so it's done as rarely as is
-safe. Monthly is safe enough because the security fixes that apply without a
+safe. A script does it: see
+[Proxmox maintenance window](proxmox-maintenance-window.md).
+Monthly is safe enough because the security fixes that apply without a
 reboot are already automatic, and the host's management interfaces aren't
 reachable from the internet. Proxmox ships a kernel update every week or
 two, so a monthly round batches two to four of them. Rebooting for each one
@@ -99,7 +101,9 @@ Expect 0, or a handful that are less than a day old. The run log is
 
 ## Manual upgrades
 
-On the Proxmox host:
+Prefer the [maintenance window script](proxmox-maintenance-window.md), which
+stops everything that uses the NAS first. To upgrade by hand, on the Proxmox
+host:
 
 ```bash
 apt update && apt full-upgrade
