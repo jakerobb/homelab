@@ -27,7 +27,6 @@ This list is in roughly priority order.
 - [Watch the new rollout deadlines](watch-the-new-rollout-deadlines.md)
 - [Resilience follow-ups from the 2026-10-18 audit](resilience-follow-ups-from-the-2026-10-18-audit.md)
 - [ArgoCD automated sync for its own chart](argocd-automated-sync-for-its-own-chart.md)
-- [Linode workload migration](linode-workload-migration.md)
 - [Memory requests for SigNoz's ClickHouse operator](memory-requests-for-signozs-clickhouse-operator.md)
 - [Replace SigNoz's ZooKeeper with ClickHouse Keeper](replace-signozs-zookeeper-with-clickhouse-keeper.md)
 - [Decide whether to fork go-sdk and the 1Password SDK](decide-whether-to-fork-go-sdk-and-the-1password-sdk.md)
