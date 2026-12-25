@@ -113,11 +113,20 @@ spec:
               port: http
             periodSeconds: 10
             timeoutSeconds: 3
+          # Zigbee2MQTT can restart inside its container (the Zigbee coordinator
+          # watchdog in Home Assistant asks it to), and the startup probe doesn't
+          # apply again then, so this probe has to allow for the handshake too. The
+          # web UI is down until the handshake is done, and that took 53s on
+          # 2026-12-23, when the network settings had to be restored to the
+          # coordinator. The default of 3 failures had killed the attempt before it
+          # after 43s. 7 failures 20s apart allow at least 2 minutes, the same as the
+          # startup budget.
           livenessProbe:
             httpGet:
               path: /
               port: http
             periodSeconds: 20
+            failureThreshold: 7
             timeoutSeconds: 5
           resources:
             requests:
