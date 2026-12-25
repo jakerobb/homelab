@@ -52,6 +52,13 @@
       "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-r(?<build>\\d+)$"
     },
     {
+      "description": "SearXNG tags are <date>-<commit hash> (e.g. 2026.9.18-c0042add3). Default docker versioning treats the hash as a fixed variant suffix and would never propose a newer build; regex versioning compares the date and ignores the hash. It publishes every few days, so take it weekly.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["docker.io/searxng/searxng", "searxng/searxng"],
+      "versioning": "regex:^(?<major>\\d{4})\\.(?<minor>\\d{1,2})\\.(?<patch>\\d{1,2})-[0-9a-f]+$",
+      "schedule": ["before 5am on monday"]
+    },
+    {
       "description": "docs.jakerobb.org builds with the mkdocs-material image in-cluster (manifests/docs/deployment.yaml) and with the PyPI package in CI (docs-site/requirements.txt). Bump both in one PR so CI checks the version the site will actually run.",
       "matchPackageNames": [
         "docker.io/squidfunk/mkdocs-material",
