@@ -83,7 +83,7 @@ spec:
         - name: network-optimizer
           # The migrated db was last opened by 2.9.0, so don't drop back to
           # 2.8.x.
-          image: ghcr.io/ozark-connect/network-optimizer:2.12.8@sha256:12181aeb9621bc80ab9e398eb627687691883379abbda910157dc1f3420901f0
+          image: ghcr.io/ozark-connect/network-optimizer:2.12.9@sha256:12d998792fa9d9335d8e0ec30ee5b57c1fc0f346535a9f17532ed0cc1b79b607
           imagePullPolicy: IfNotPresent
           env:
             - name: TZ
@@ -176,7 +176,7 @@ spec:
               name: logs
         - name: speedtest
           # Released in lockstep with the app; keep the tags matched.
-          image: ghcr.io/ozark-connect/speedtest:2.12.8@sha256:12884766155d02a223074a20298e8b90b563863d57b6c37978d711e60171176d
+          image: ghcr.io/ozark-connect/speedtest:2.12.9@sha256:7b64ce6f8d594c183415bf07f3d2e4d536278ca53caef589e4cd2ff918cd8ca1
           imagePullPolicy: IfNotPresent
           env:
             - name: TZ
