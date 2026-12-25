@@ -10,6 +10,14 @@
 # Queue management: msmtpq-sendmail --q-mgmt -d   (list)
 #                   msmtpq-sendmail --q-mgmt -r   (flush)
 
+# root has no msmtp config, and a second copy of the SMTP credentials isn't worth
+# keeping, so root's mail is sent as jakerobb: same credentials, same queue, same
+# flush job. HOME is dropped so the fallback below picks jakerobb's.
+if [ "$(id -u)" -eq 0 ]; then
+  cd /
+  exec /usr/sbin/runuser -u jakerobb -- /usr/bin/env -u HOME "$0" "$@"
+fi
+
 # cron invokes sendmail with HOME unset; msmtpq expands ~ from it.
 export HOME="${HOME:-$(getent passwd "$(id -u)" | cut -d: -f6)}"
 
@@ -21,5 +29,11 @@ export MSMTPQ_Q="$HOME/.msmtp.queue"
 export MSMTPQ_LOG="$HOME/.msmtp.queue.log"
 export EMAIL_CONN_TEST=x
 export EMAIL_QUEUE_QUIET=t
+
+# Queue management takes its own arguments. For a send, map local names such as
+# "root" to a real address; the relay can't deliver to them.
+if [ "${1:-}" != "--q-mgmt" ]; then
+  set -- --aliases=/etc/aliases "$@"
+fi
 
 exec /usr/libexec/msmtp/msmtpq/msmtpq "$@"
