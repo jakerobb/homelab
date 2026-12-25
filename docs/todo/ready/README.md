@@ -7,6 +7,7 @@ This list is in roughly priority order.
 - [MacBook Pro host: finish the move to QEMU](macbook-pro-host-finish-the-move-to-qemu.md)
 - [Repair or replace the ClickHouse volume](repair-or-replace-the-clickhouse-volume.md)
 - [Back up the Matter server volume, then replace it](back-up-the-matter-server-volume-then-replace-it.md)
+- [Restart Zigbee2MQTT when the coordinator's firmware changes](restart-zigbee2mqtt-when-the-coordinators-firmware-changes.md)
 - [Let Network Optimizer fetch its block lists](let-network-optimizer-fetch-its-block-lists.md)
 - [Keep the Pi 5 NIC mitigation on the Pis](keep-the-pi-5-nic-mitigation-on-the-pis.md)
 - [Dual-stack cluster (IPv4 + IPv6)](dual-stack-cluster-ipv4-and-ipv6.md)

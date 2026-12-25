@@ -9,6 +9,13 @@ cd "$(dirname "$0")"
 
 sudo install -m 0755 msmtpq-sendmail /usr/local/bin/msmtpq-sendmail
 
+# Mail to a local name (root, mostly) goes to the cron jobs' MAILTO address.
+mailto="$(sed -n 's/^MAILTO=//p' ../rpi5-cron/homelab-msmtpq-flush)"
+[ -n "$mailto" ] || { echo "no MAILTO in ../rpi5-cron/homelab-msmtpq-flush" >&2; exit 1; }
+printf '# Managed by scripts/msmtpq/install.sh in the homelab repo.\ndefault: %s\n' "$mailto" \
+  | sudo tee /etc/aliases >/dev/null
+sudo chmod 0644 /etc/aliases
+
 # The SMTP credentials: decrypt the SOPS secret into ~/.msmtprc (mode 600), and
 # record the sha256 of the encrypted file next to it, world-readable. The
 # compose-deploy cron compares that hash with the repo's file and raises an ntfy

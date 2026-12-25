@@ -102,6 +102,8 @@ What it does:
 - `dpkg-divert`s `msmtp-mta`'s `/usr/sbin/sendmail` and `/usr/lib/sendmail`
   symlinks (to `*.msmtp-mta`) and points them at the wrapper, so an
   `msmtp-mta` upgrade can't silently put non-queueing `msmtp` back
+- writes `/etc/aliases`, which sends mail for local names such as `root` to
+  the cron jobs' `MAILTO` address
 - (the flush job is `scripts/rpi5-cron/homelab-msmtpq-flush`, installed by that directory's `install.sh`):
   `*/15 * * * * jakerobb /usr/local/bin/msmtpq-sendmail --q-mgmt -r > /dev/null 2>&1`.
   All output is discarded on purpose: with `MAILTO` set, any output would
@@ -112,6 +114,13 @@ Wrapper details:
 - **`HOME` fallback.** cron runs its mailer with `HOME` unset, and `msmtpq`
   expands `~` from it. Without the fallback, the first cron test tried to
   create `/.msmtp.queue` and the mail was lost.
+- **Mail from root.** root has no `~/.msmtprc`, so until 2026-12-25 its mail
+  (such as `apt-listchanges` news) failed with exit code 78 and sat in
+  `/root/.msmtp.queue`, which nothing flushes. The wrapper now re-runs itself
+  as `jakerobb` when root calls it, so root's mail uses the same credentials,
+  queue and flush job.
+- **Mail to local names.** Sends pass `--aliases=/etc/aliases` to `msmtp`,
+  because the relay can't deliver to a bare `root`.
 - **No connectivity pre-check** (`EMAIL_CONN_TEST=x`). `msmtpq`'s default
   pings debian.org before sending, which adds an ICMP failure mode
   unrelated to SMTP. A failed `msmtp` send is queued anyway.
