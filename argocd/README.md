@@ -3677,6 +3677,11 @@ app built from what each one actually talks to.
   Zigbee "update" buttons did nothing (found 2026-10-19). `manifests/zigbee2mqtt/networkpolicy.yaml` now allows just that
   host on 443, with the same `rules.dns` proxy. If a vendor's firmware later comes from another host, add it there, or
   fall back to the usual "internet minus RFC1918 on 443" rule.
+- **FQDN egress (Network Optimizer block lists).** Its public block lists stayed empty under default-deny: every hourly
+  refresh timed out and logged `Public block list ... not refreshed, keeping 0 entries`, while the pod looked healthy.
+  [`manifests/network-optimizer/networkpolicy.yaml`](../manifests/network-optimizer/networkpolicy.yaml) allows
+  `www.spamhaus.org` and `api.cloudflare.com` on 443, with the same `rules.dns` proxy. Each list turned on later in the app
+  needs its host added there, or it fails silently the same way.
 - **Not covered.** `hostNetwork` pods ignore pod policy: Home Assistant,
   Matter Server, Scrypted, node-exporter, the CSI node pods, node-tuning and
   Cilium itself. `kube-system`, `argocd` (its chart ships its own policies) and
@@ -3697,5 +3702,5 @@ app built from what each one actually talks to.
   NetworkOptimizer speed test is Service port 3005 but pod port 3000, and the first version of its policy allowed
   3005. Check `kubectl get endpointslices` for the real port.
 - **Known guesses.** NetworkOptimizer may use TCP to the internet for an update check or WAN test; today it gets only
-  ICMP echo out (path analysis), found from Hubble drops. If a feature stops working, add an `internet()` rule. The
-  democratic-csi controllers get TrueNAS on 80 and 443 only.
+  ICMP echo out (path analysis) and its block lists' hosts. If a feature stops working, find the host in Hubble's drops
+  and add it. The democratic-csi controllers get TrueNAS on 80 and 443 only.

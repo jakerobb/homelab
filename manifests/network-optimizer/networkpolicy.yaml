@@ -1,8 +1,11 @@
 # NetworkOptimizer, its OpenSpeedTest sidecar and InfluxDB. It audits the UniFi network and
 # speed-tests, so it needs the whole LAN (SNMP 161, SSH, the UniFi API, iperf3) and, for path analysis, ICMP
 # echo to the internet (ping and traceroute; 2026-10-05 Hubble drops). Replies come back as echo reply, and
-# as time-exceeded/unreachable from the hops. Nothing else leaves the pod. If a feature needing TCP to the
-# internet (update check, WAN test) stops working, add an `internet()` rule here.
+# as time-exceeded/unreachable from the hops. The only TCP it gets to the internet is HTTPS to the hosts its
+# public block lists come from: Spamhaus DROP and Cloudflare's address ranges. Turning on another list in the
+# app means adding its host here too, or it stays empty and only logs "not refreshed". Anything else needing the
+# internet (update check, WAN test) needs its host added as well. The FQDN rule only works with `rules.dns` on
+# the DNS rule (see the FQDN notes in argocd/README.md's "NetworkPolicies" section).
 # The speed-test LB's service port is 3005 but policy sees the pod port, 3000.
 #
 # Default-deny both directions, then only the flows below. Gateway traffic
@@ -82,6 +85,16 @@ spec:
             - port: '53'
               protocol: UDP
             - port: '53'
+              protocol: TCP
+          rules:
+            dns:
+              - matchPattern: '*'
+    - toFQDNs:
+        - matchName: www.spamhaus.org
+        - matchName: api.cloudflare.com
+      toPorts:
+        - ports:
+            - port: '443'
               protocol: TCP
     - toEndpoints:
         - matchLabels:
