@@ -1,13 +1,12 @@
 # Cluster observability (logs/metrics/traces) — closes out the
 # "Log and Metrics aggregation" item in
-# docs/todo/done/log-and-metrics-aggregation-signoz.md. Runs on
-# talos-worker-mbp (see talos/README.md#additional-worker-talos-worker-mbp-added-2026-09-22),
-# a deliberately temporary/disposable node — hence the hard requirement
-# below that every stateful piece lives on hexos-iscsi, never node-local.
+# docs/todo/done/log-and-metrics-aggregation-signoz.md. Nothing pins it to a
+# node: its pods run on whichever workers have room. Hence the hard
+# requirement below that every stateful piece lives on hexos-iscsi, never
+# node-local, so a pod can move without a data migration.
 #
-# Chart: verified live against charts.signoz.io (0.142.1, the current
-# stable as of 2026-09-22) rather than assumed — don't trust an older
-# version's values shape if bumping targetRevision later. Architecture is
+# Chart: before bumping targetRevision, check the new version's values shape
+# (`helm show values`) rather than trusting this one's. Architecture is
 # heavier than older docs suggest: ClickHouse is deployed via a bundled
 # Altinity clickhouse-operator (CRD-based, ClickHouseInstallation), with
 # ZooKeeper still in the mix. PostgreSQL and Redpanda (a Kafka-style queue)
@@ -57,18 +56,16 @@ spec:
               radarhq.io/ignore-checks: memoryLimitMissing
             # SigNoz's own stated ~4GB practical floor for ClickHouse, with
             # headroom — chart default (100m/200Mi, no limits at all) is only
-            # sized for a toy/eval install. Limit raised 6Gi -> 8Gi 2026-10-22
-            # (server cap is 90% of it, so 5.4 -> 7.2 GiB): at 5.4 GiB, inserts
-            # into signoz_metrics.time_series_v4 failed with MEMORY_LIMIT_EXCEEDED
-            # at hour boundaries, leaving the new hour's series rows missing for
+            # sized for a toy/eval install. Steady-state RSS is ~2.5 GiB; the
+            # limit is for spikes. ClickHouse caps itself at 90% of it (10.8 GiB),
+            # and a merge of metric_log can peak at ~6.2 GiB on top of normal use.
+            # A cap of 7.2 GiB wasn't enough: inserts into
+            # signoz_metrics.time_series_v4 failed with MEMORY_LIMIT_EXCEEDED at
+            # hour boundaries, leaving the new hour's series rows missing for
             # ~40 minutes, so PromQL alert rules saw "no data" (false
             # Packet loss / Restock Radar alerts) even though samples were
-            # ingested fine. Steady-state RSS is ~2.5 GiB; this is for spikes.
-            # Raised again 8Gi -> 12Gi 2026-11-08 (cap 7.2 -> 10.8 GiB; request
-            # 2Gi -> 6Gi so it's the last OOM victim): the same false alerts
-            # came back (1:23am and 6:23am) because
-            # metric_log's stuck merges peak at ~6.2 GiB and, alongside normal
-            # use, kept hitting the 7.2 GiB cap, killing series-row inserts.
+            # ingested fine. The request is high so that ClickHouse is the last
+            # OOM victim on its node.
             resources:
               requests:
                 cpu: 500m
@@ -79,8 +76,8 @@ spec:
             persistence:
               storageClass: hexos-iscsi
               size: 30Gi
-            # CPU tuning (2026-09-23), see argocd/README.md's SigNoz section
-            # for the measurements. The biggest single cost was ClickHouse
+            # CPU tuning, see argocd/README.md's SigNoz section for the
+            # measurements. Untuned, the biggest single cost was ClickHouse
             # profiling itself: the always-on global profiler plus merge
             # memory-profiler samples wrote ~1.2M trace_log rows per 10
             # minutes (3+ GiB table, more than all the real SigNoz data), and
@@ -97,25 +94,24 @@ spec:
             # default) only to force vertical merges. It has ~1,550 columns
             # and small row counts, so ClickHouse picks horizontal merges,
             # which buffer every column of every source part at once. Merging
-            # 8-14 parts needed more than the 5.4 GiB server memory cap, so
-            # every attempt failed with MEMORY_LIMIT_EXCEEDED and retried:
-            # ~2 failures/sec since the day SigNoz was deployed, and ~1.5
+            # 8-14 parts that way needed more than 5.4 GiB, and once that is
+            # over the server memory cap, every attempt fails with
+            # MEMORY_LIMIT_EXCEEDED and retries: ~2 failures/sec and ~1.5
             # cores of MergeMutate thread CPU, which was the bulk of
             # ClickHouse's usage. Vertical merges go one column at a time.
-            # TTL cut from 30 to 14 days 2026-11-08 to keep the part sizes (and
-            # merge cost) down; the table is kept because it is the record of
+            # The TTL is 14 days (the operator's default is 30) to keep the part
+            # sizes (and merge cost) down; the table is kept because it is the record of
             # ClickHouse's own memory/merge behaviour. Changing the engine
             # string makes ClickHouse rename the old table to metric_log_N on
             # startup, so see the rollout note in argocd/README.md's SigNoz
             # section.
             #
-            # ttl_only_drop_parts = 1 (2026-11-08): without it, expiry of a
+            # ttl_only_drop_parts = 1: without it, expiry of a
             # day's partition is a TTLDropMerge, which rewrites the parts to
             # delete the expired rows. Those always use the Horizontal merge
             # algorithm (the vertical settings above never apply to them), so
-            # emptying ~150 KiB peaked at ~6.3 GiB and, from 2026-11-04 00:00
-            # UTC (30 days after 10-05), failed ~2,350 times an hour against
-            # the 7.2 GiB cap. The table is partitioned by day and the TTL is
+            # emptying ~150 KiB peaks at ~6.3 GiB, and against a 7.2 GiB cap it
+            # failed ~2,350 times an hour. The table is partitioned by day and the TTL is
             # on that same date, so every row in a part expires together and
             # ClickHouse can simply drop it, with no merge at all.
             #
@@ -160,8 +156,8 @@ spec:
               radarhq.io/ignore-checks: automountServiceAccountToken
             persistence:
               storageClass: hexos-iscsi
-            # Memory raised 2026-09-24: it sat at ~475Mi, just under the old
-            # 512Mi limit (peak 508Mi over 7 days).
+            # It sits at ~475Mi (peak 508Mi over 7 days), so a 512Mi limit is
+            # too tight.
             resources:
               requests:
                 cpu: 100m
@@ -221,18 +217,16 @@ spec:
             # it keeps its token; the second annotation value is for Radar.
             annotations:
               radarhq.io/ignore-checks: privilegeEscalation,automountServiceAccountToken,memoryLimitMissing
-            # Raised 2026-09-24: OOM-killed that week at the old 1Gi limit
-            # (peak 1016Mi), and still peaking ~680Mi after the batch tuning
-            # below. Raised again 2026-10-09 (2Gi -> 3Gi): OOM-killed at 2Gi on
-            # 2026-10-08 while ClickHouse's disk stalled and exports backed up
-            # in memory. Normal hourly peaks are ~1.0-1.2Gi (p50 ~840Mi).
+            # Normal hourly peaks are ~1.0-1.2Gi (p50 ~840Mi). The limit is well
+            # above that because exports back up in memory when ClickHouse's disk
+            # stalls: it was OOM-killed at 2Gi that way.
             resources:
               requests:
                 cpu: 100m
                 memory: 768Mi
-              # CPU limit raised 1 -> 2 on 2026-10-25: throttled in 5% of CPU
-              # periods over 7 days while averaging ~0.07 cores (peak 0.15).
-              # It bursts past one core for fractions of a second.
+              # It averages ~0.07 cores (peak 0.15) but bursts past one core for
+              # fractions of a second: a limit of 1 throttled it in 5% of CPU
+              # periods over 7 days.
               limits:
                 cpu: "2"
                 memory: 3Gi

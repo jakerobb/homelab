@@ -1454,14 +1454,14 @@ every 5 minutes, and Healthchecks.io emails if the pings stop.
 ## SigNoz (decided and deployed 2026-09-22)
 
 Cluster observability (logs/metrics/traces in one stack) — closes out
-[Log and Metrics aggregation](../docs/todo/done/log-and-metrics-aggregation-signoz.md). Runs on
-`talos-worker-mbp` (see
-[`talos/README.md`](../talos/README.md#additional-worker-talos-worker-mbp-added-2026-09-22)),
-a deliberately temporary node — every stateful piece is on `hexos-iscsi`
-specifically so retiring that node later needs no data migration.
+[Log and Metrics aggregation](../docs/todo/done/log-and-metrics-aggregation-signoz.md). Nothing
+pins it to a node: its pods run on whichever workers have room, and every
+stateful piece is on `hexos-iscsi`, so they can move without a data migration.
 
-**Chart:** `signoz/signoz` from `https://charts.signoz.io`, `0.142.1` —
-verified live (`helm show values`), not assumed. Architecture is heavier
+**Chart:** `signoz/signoz` from `https://charts.signoz.io`, at the
+`targetRevision` in [`apps/signoz/application.yaml`](apps/signoz/application.yaml).
+Check a new version's values (`helm show values`) before bumping it, since their
+shape changes. Architecture is heavier
 than older docs suggest: ClickHouse deploys via a bundled Altinity
 `clickhouse-operator` (CRD-based `ClickHouseInstallation`), with ZooKeeper
 still in the mix. PostgreSQL and Redpanda (a Kafka-style queue) are real
@@ -1469,17 +1469,9 @@ chart components but default **off** — redpanda alone defaults to 3
 replicas × 7 CPU / 28GB RAM each, never enable without deliberately
 revisiting the node's resource budget first.
 
-**Chart 1.0.0 (see "Upgrading to chart 1.0.0" below):** the operator now comes
-from Altinity's chart and installs its own CRDs through a PreSync hook, so the
-manual CRD step below applies only to chart versions before 1.0.0. History:
-the clickhouse-operator's 3 CRDs (shipped in the chart's `crds/`
-folder, which ArgoCD's Helm source never processes — same reasoning as
-`kube-prometheus-stack`) were installed once, out-of-band:
-```bash
-helm pull signoz/signoz --version 0.142.1 --untar --untardir /tmp/signoz-chart
-kubectl create -f /tmp/signoz-chart/signoz/charts/clickhouse/crds/
-```
-Re-run against any future chart bump that touches ClickHouse's CRD schema.
+**CRDs:** the operator comes from Altinity's chart and installs its own CRDs
+through a PreSync hook, so there's no manual step. (Before chart 1.0.0 its 3
+CRDs were applied by hand; see "Upgrading to chart 1.0.0" below.)
 
 **Storage:** `global.storageClass: hexos-iscsi`, set again explicitly per
 component (`clickhouse.persistence`, `zookeeper.persistence`,
@@ -1510,12 +1502,11 @@ consumer SSD despite being network-attached iSCSI.
 | Component | Requests | Limits |
 |---|---|---|
 | ClickHouse | 500m / 6Gi | 2 / 12Gi |
-| ZooKeeper | 100m / 256Mi | 500m / 512Mi |
+| ZooKeeper | 100m / 512Mi | 500m / 1Gi |
 | SigNoz core | 100m / 256Mi | 500m / 1Gi |
-| otel-collector | 100m / 256Mi | 1 / 1Gi |
+| otel-collector | 100m / 768Mi | 2 / 3Gi |
 
-Comfortably under the VM's 24GB even with Cilium/node-exporter/kubelet
-overhead on the same node.
+ClickHouse's 6Gi request is the one that limits which workers it fits on.
 
 ### Upgrading to chart 1.0.0
 

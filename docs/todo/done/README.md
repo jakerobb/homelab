@@ -82,6 +82,7 @@ lives. Roughly grouped by topic rather than strict chronological order.
 - [Domains: Hover -> Cloudflare](domains-hover-to-cloudflare.md)
 - [Clean up orphaned PVs](clean-up-orphaned-pvs.md)
 - [Compose deploy: stop restarting Telegraf on every deploy](compose-deploy-stop-restarting-telegraf-on-every-deploy.md)
+- [Where SigNoz runs, in its docs and comments (2026-12-26)](where-signoz-runs-in-its-docs-and-comments.md)
 - [SigNoz dashboards as code, and a Temperatures dashboard](signoz-dashboards-as-code-and-a-temperatures-dashboard.md)
 - [Compose: Watchtower -> Renovate](compose-watchtower-to-renovate.md)
 - [democratic-csi: pin the CSI sidecars](democratic-csi-pin-the-csi-sidecars.md)
