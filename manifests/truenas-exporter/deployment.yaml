@@ -4,8 +4,9 @@
 # truenas-exporter section. Queries TrueNAS's JSON-RPC websocket API on each
 # Prometheus scrape; no state, no background polling.
 #
-# Image tags are YYYYMMDD dates from the repo's GHA publish workflow;
-# Renovate's kubernetes manager picks up newer ones like any other image.
+# Each publish from the repo's GHA workflow gets its own tag, a UTC timestamp
+# (YYYYMMDDHHMMSS); Renovate's kubernetes manager picks up newer ones like any
+# other image.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
