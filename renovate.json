@@ -5,6 +5,8 @@
   "gitAuthor": "Jake Robb <jakerobb@users.noreply.github.com>",
   "platformCommit": "disabled",
   "prHourlyLimit": 0,
+  "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
   "prConcurrentLimit": 10,
   "platformAutomerge": false,
   "rebaseWhen": "conflicted",
@@ -50,6 +52,18 @@
       "matchDatasources": ["docker"],
       "matchPackageNames": ["instantlinux/nut-upsd"],
       "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-r(?<build>\\d+)$"
+    },
+    {
+      "description": "The 3-day release age (top level) lets a broken or compromised release be caught by someone else first. Our own images are exempt: we want those deployed right away. It's timestamp-optional because ghcr.io and some other registries give no release date, and requiring one would hold their updates forever; for those the upgrade-checker skill checks the date itself before merging. The auto-merge rules below still require a date, since nobody looks at those.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["docker.io/jakerobb/*", "jakerobb/*", "ghcr.io/jakerobb/*"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "kube-prometheus-stack releases almost daily (20 PRs in December 2026 by the 25th), so take it weekly.",
+      "matchDatasources": ["helm"],
+      "matchPackageNames": ["kube-prometheus-stack"],
+      "schedule": ["before 5am on monday"]
     },
     {
       "description": "SearXNG tags are <date>-<commit hash> (e.g. 2026.9.18-c0042add3). Default docker versioning treats the hash as a fixed variant suffix and would never propose a newer build; regex versioning compares the date and ignores the hash. It publishes every few days, so take it weekly.",
@@ -119,6 +133,7 @@
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["patch", "digest", "pin", "pinDigest"],
       "minimumReleaseAge": "3 days",
+      "minimumReleaseAgeBehaviour": "timestamp-required",
       "addLabels": ["automerge"],
       "automerge": true
     },
@@ -128,6 +143,7 @@
       "matchPackageNames": ["renovate/renovate", "docker.io/renovate/renovate"],
       "matchUpdateTypes": ["minor", "patch"],
       "minimumReleaseAge": "3 days",
+      "minimumReleaseAgeBehaviour": "timestamp-required",
       "addLabels": ["automerge"],
       "automerge": true
     },

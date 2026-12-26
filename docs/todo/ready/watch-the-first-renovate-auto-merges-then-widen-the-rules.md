@@ -16,7 +16,6 @@ correctly still open. What's left:
 - `internalChecksFilter: strict` isn't hiding updates that should be open (a package without a release timestamp and a
   `minimumReleaseAge` is held back; check the Dependency Dashboard).
 
-Then consider widening, one slice at a time, with the reasoning in [`../../../argocd/README.md`](../../../argocd/README.md#renovate-dependency-updates-decided-and-deployed-2026-09-16):
-Helm charts without CRDs, patch bumps of other apps, and charts with CRDs only after the remaining hand-applied CRDs are
-under ArgoCD ([Move the remaining hand-applied CRDs under ArgoCD](move-the-remaining-hand-applied-crds-under-argocd.md)) and the rendered diff covers them. Server-side dry-run in CI would be the extra gate for the
-riskier slices. The runner image and tool pins need a check that tests the new runner, not the old one.
+Widening the rules themselves is mostly moot since 2026-12-25: the daily upgrade checker reviews and merges the rest (see
+"Reviewed merges" in [`../../../argocd/README.md`](../../../argocd/README.md#renovate-dependency-updates-decided-and-deployed-2026-09-16)).
+Still open from that list: the runner image and tool pins need a check that tests the new runner, not the old one.
