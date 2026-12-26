@@ -73,6 +73,10 @@ working-tree changes.
    leave the PR alone until it's old enough, with no hold and no mention. If a package releases so often that its PR
    has been open for a week, a day old is enough.
 
+   Look for versions that go *down*, mostly in lock file PRs: a rebuild ignores anything under 3 days old, even a version we
+   already run. Don't merge one that does. Leave the PR alone, without a hold, until the newer version is old enough to stay,
+   and give it one line in the report. If the newer version was a security fix, say so.
+
 4. **Hold it** if any of these is true. Otherwise merge it.
    - A breaking change affects our configuration or code, or you can't tell whether it does.
    - It changes a CRD (the rendered diff shows it; for External Secrets, external-snapshotter and SigNoz's ClickHouse
@@ -205,7 +209,10 @@ Evaluate the stack and look for issues. Pick the single most-concerning issue (a
 Next, look at the versions of everything -- apps, dependencies, and infrastructure. Determine whether new versions exist, and prepare a report for me. Group into four sections:
 
 1. Renovate's updates. For the remaining sections, only include things _not_ covered by a Renovate PR.
-   - **Merged:** `renovate_prs.py merged` lists everything merged in the last 25 hours, whether by you, Renovate or me. One line each, saying what it brings us, not just the number: "#1410 upgraded NetworkOptimizer to version 2.12.9, bringing an On-Site Agent update". Collapse the same update across several repos into one line ("Lock file maintenance across all repos"), and several versions of one package into the last one.
+   - **Merged:** `renovate_prs.py merged` lists everything merged in the last 25 hours, whether by you, Renovate or me. One line each, saying what it brings us, not just the number: "#1410 upgraded NetworkOptimizer to version 2.12.9, bringing an On-Site Agent update". Collapse the same update across several repos into one line ("Lock file maintenance across all repos"), and several versions of one package into one line that covers them all.
+     - Every update gets its own explanation, whoever merged it. Never lump updates together as "minor", "routine" or "dependency bumps"; say which dependencies, and what changed in them.
+     - If the PR has no useful notes, read the upstream release, changelog or commits. If nothing in the update affects us, say what it was and that it doesn't.
+     - Call out anything removed or breaking, and whether we use it. Version numbers don't tell you: Glance 0.8.9 was a patch release that removed Reddit widget options.
    - **Held today:** one or two sentences on why, with a link to the PR, whose comment has the detail.
    - **Still held:** one line each, with how long it has been open.
    - **Merged as a fix:** what was broken, and whether the update cured it. If it didn't, this goes at the top of the report.
@@ -312,4 +319,4 @@ entry. Every entry gets its check run, every time, with no sampling and no skipp
 
 ## The report
 
-In your report, be brief. I don't need to hear about all the things you checked that were fine. Focus on issues and opportunities, but do include the future/ review summary (items reviewed, moved, and upstream activity) and a one-line watching/ summary (entries checked, and which were in trouble). For the four sections above, exclude them entirely if there's nothing to do.
+In your report, be brief. I don't need to hear about all the things you checked that were fine. (Merged updates are the exception: every one gets its line, as above.) Focus on issues and opportunities, but do include the future/ review summary (items reviewed, moved, and upstream activity) and a one-line watching/ summary (entries checked, and which were in trouble). For the four sections above, exclude them entirely if there's nothing to do.
