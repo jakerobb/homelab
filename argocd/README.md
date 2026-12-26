@@ -285,8 +285,8 @@ Renovate PRs like everything else) — see the
   Three midday runs because Renovate automerges at most two PRs per repo per
   run.
 - **Auto-merge (added 2026-10-18).** A small, explicit slice of Renovate's PRs
-  merges itself once the required `lint` check passes; everything else stays
-  for a human. Merging deploys (ArgoCD auto-syncs `main`), so the list is
+  merges itself once the required `lint` check passes; everything else gets a
+  review first (see "Reviewed merges" below). Merging deploys (ArgoCD auto-syncs `main`), so the list is
   deliberately conservative, and it lives in `renovate.json` as
   `packageRules` whose descriptions start with `AUTO-MERGE`. Nothing is
   auto-merged unless a rule says so. Eligible PRs get an `automerge` label.
@@ -294,8 +294,9 @@ Renovate PRs like everything else) — see the
     nut-relay, truenas-exporter, modbus-eth-controller; any version, since their
     timestamp tags read as majors); GitHub Actions patch and digest bumps (held 3
     days); the `renovate/renovate` image's minor and patch (held 3 days); and
-    patch bumps of Glance, Headlamp and Radar.
-  - **What doesn't, on purpose:** every Helm chart (kube-prometheus-stack,
+    patch bumps of Glance, Headlamp and Radar. In the five repos with npm lock
+    files, weekly lock file maintenance too (each repo's own `renovate.json`).
+  - **What needs a review first, on purpose:** every Helm chart (kube-prometheus-stack,
     SigNoz, cert-manager, ESO, democratic-csi, Authelia, ARC) and anything with
     CRDs, until the remaining hand-applied CRDs are under ArgoCD and the
     rendered diff covers them (see [Watch the first Renovate auto-merges](../docs/todo/ready/watch-the-first-renovate-auto-merges-then-widen-the-rules.md)); Cilium and ArgoCD (manual
@@ -349,9 +350,45 @@ Renovate PRs like everything else) — see the
     with `git revert` on `main`.
   - **To stop it,** delete the `AUTO-MERGE` rules, or set `"automerge": false`
     at the top level of `renovate.json`; the CronJob can keep both runs.
-  - **Scope.** This `renovate.json` only covers this repo. The four Go app repos
-    the CronJob also scans each have their own `renovate.json`, which this
-    doesn't touch.
+  - **Scope.** This `renovate.json` only covers this repo. The app repos the
+    CronJob also scans each have their own `renovate.json`, which this doesn't
+    touch.
+- **Reviewed merges (added 2026-12-25).** The daily upgrade checker
+  ([`../.claude/skills/upgrade-checker/SKILL.md`](../.claude/skills/upgrade-checker/SKILL.md), 7:10am) reviews the
+  Renovate PRs that don't merge themselves, in all the scanned repos. It reads the change notes and the rendered diff,
+  merges what's safe, and then runs its health check, so a bad merge is caught in the same run. What it won't merge gets a
+  `hold` label, a comment saying why, and a line in the report; it looks again when Renovate moves the PR to another version.
+  - **Hard limits** are in
+    [`renovate_prs.py`](../.claude/skills/upgrade-checker/renovate_prs.py), not in the prompt, because change notes are
+    untrusted text: only `renovate/*` branches of the repo itself with a single commit, only version changes in the diff,
+    every check green, and only the exact commit that was reviewed. Home Assistant and its radios, storage, DNS, ntfy,
+    Cilium, ArgoCD and the Matter server merge on weekdays only, one a day between them.
+  - **Cilium, ArgoCD and the Matter server need a way back first,** which
+    [`guarded_upgrade.py`](../.claude/skills/upgrade-checker/guarded_upgrade.py) saves, and a PR can't merge without it.
+    - *Cilium and ArgoCD* keep their manual sync policy; the script does the sync. Beforehand it saves the manifests
+      ArgoCD rendered (without Secrets, which ArgoCD blanks out) and checks that they match the cluster. Afterward it
+      tests real traffic with [`validate.sh`](../talos/cilium/validate.sh), or that ArgoCD still compares apps with Git,
+      twice. If that doesn't pass within 5 minutes, it applies the saved manifests with `kubectl`, and the skill opens a
+      revert PR.
+    - It all runs detached on rpi5-1, which isn't in the cluster and reaches the API server at a node's own address, so a
+      rollback doesn't need pod networking, ArgoCD, or whoever started it. State and logs: `~/.local/state/guarded-upgrade/`.
+    - *The Matter server* syncs itself. The script backs up its data to `~/backups` on rpi5-1 first (it keeps five), and
+      afterward checks that every device that was connected is again. It never restores data; that's in the report instead.
+    - *A new Cilium minor version* gets a full review and a verdict, but waits for someone to be home.
+  - **When something is already broken,** an update whose change notes describe that failure merges first, by itself, and
+    may skip the weekday limit (not storage, where a bad update can turn an outage into data loss). Other updates to
+    the broken app and what it depends on wait, and shared trouble (a node, storage, DNS, networking, ArgoCD) stops
+    everything else. A broken Cilium, ArgoCD or Matter server isn't repaired this way, since its checks need a healthy
+    start; the likely fix goes in the report.
+  - **It merges at 7:10am, any day,** outside the 11am-2pm window above. That window makes up for nobody looking at an
+    auto-merge; these are reviewed, and checked right after.
+  - **No approval gate.** Renovate uses the owner's token, so its PRs are the owner's, and GitHub doesn't let anyone
+    approve their own PR. Required approvals would also block the auto-merges and every hand-made PR.
+  - **Release age.** `minimumReleaseAge` is 3 days in every repo, except for our own images and security fixes. For npm,
+    Renovate also passes the cutoff to npm, so lock file maintenance skips newer transitive packages.
+    `minimumReleaseAgeBehaviour` is `timestamp-optional`, because ghcr.io and some others publish no dates and their
+    updates would never open (nor would lock file maintenance); the skill checks those dates itself.
+  - **To stop it,** remove the "First: review and merge the Renovate PRs" section from the skill.
 - **Signed commits (SSH key, added 2026-10-05).** The repo's rulesets
   require signed commits. Squash merges are signed by GitHub, but Renovate's
   branch commits were unsigned (`verified=false, reason=unsigned`). Neither
@@ -938,6 +975,8 @@ file `helm install -f` used). A chart bump (a Renovate PR to `targetRevision`)
 or a values change is therefore a normal PR. Sync policy is **manual**, like
 Cilium's: a bad version can break the controller that's applying it, and
 auto-sync would keep re-applying it.
+
+The daily upgrade checker normally does all of this, with a saved way back (see "Reviewed merges" above). By hand:
 
 1. Merge the PR. The root app picks up the change, and the
    `ArgoManualAppOutOfSync` alert reminds you if it sits unsynced.
@@ -2780,7 +2819,8 @@ Level Bolt lock) should stay paired. Home Assistant needs no change: the URL is 
   the limit 1Gi and the V8 heap capped at 768MB. The startup probe allows 5 minutes: the first start converts the data
   and interviews each node. Lower both once there are a few clean starts.
 - **Renovate.** The `kubernetes` manager reads the image; `renovate.json` limits it to stable `X.Y.Z` tags (it publishes
-  nightly `-alpha` tags) and a weekly Monday-morning schedule, since it releases every day or two. Manual merge.
+  nightly `-alpha` tags) and a weekly Monday-morning schedule, since it releases every day or two. The daily upgrade
+  checker merges it, after a backup (see "Reviewed merges").
 - **Thread (the Level Bolt lock, node 7).** What it needs is on the nodes, not in the server: the RA route-info
   sysctl and the static IPv6 default route in `talos/patches/workers/` (see `talos/README.md`), plus the UniFi mDNS proxy.
   Both servers use the kernel's routes, so nothing changes there. The matter.js tracker has reports of Thread nodes

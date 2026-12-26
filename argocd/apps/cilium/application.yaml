@@ -19,9 +19,11 @@
 # (BGP routing bug, then an L2-announcement interface regex miss — see
 # talos/README.md). ArgoCD's health checks are resource-status checks, not
 # traffic checks, so auto-sync would have reported Healthy through both
-# incidents. Keep the human in the loop: edit values, click Sync, then
-# externally curl the LB IP before trusting it, exactly like the manual
-# runbook already did.
+# incidents. So a sync is always followed by talos/cilium/validate.sh, which
+# tests traffic from outside the cluster. For Renovate's patch releases the
+# daily upgrade checker does both, and rolls back if the checks fail
+# (.claude/skills/upgrade-checker/guarded_upgrade.py); for anything else,
+# click Sync and run it by hand.
 #
 # Values come from talos/cilium/values.yaml via a second source + $values
 # ref, rather than being duplicated inline here — same file the old manual
