@@ -66,7 +66,9 @@ The script emails the result itself, so don't send another. Go by `status`:
   and the logs of Home Assistant, ClickHouse and Prometheus shouldn't have write errors. Then summarize the run: what was
   upgraded, how long storage was down, anything odd. If more than two `pre-proxmox-maintenance-*` snapshots exist
   (`sudo zfs list -t snapshot`), list the older ones for Jake to delete. You can't.
-- **`aborted`:** nothing was stopped. Summarize why.
+- **`aborted`:** nothing was stopped. If the reason is that the pending packages changed since the last `check`, go back to
+  step 1 and review the ones it names. Skip step 3, since today's snapshot already exists. Start again if that's done before
+  5am; otherwise leave it for next Tuesday. Do this once: if it happens again, stop. For any other reason, summarize why.
 - **`failed`:** everything is running again, but there's a hold. Find the cause from the log, read-only, and report it. Leave
   the hold for Jake.
 - **`running`, with the process not running:** it was cut off. Run `resume` once, and wait as in step 4.

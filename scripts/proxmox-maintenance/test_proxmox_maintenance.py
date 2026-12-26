@@ -61,7 +61,7 @@ class World(pm.System):
         self.removals, self.kernel_published = [], TUESDAY_4AM - dt.timedelta(days=20)
         self.unschedulable, self.firing = False, []
         self.database = "nas"  # who holds the current restock-radar database
-        self.log, self.mails, self.pushes, self.pings = [], [], [], []
+        self.log, self.mails, self.mail_bodies, self.pushes, self.pings = [], [], [], [], []
         self.changes = 0
         self.intercept = lambda n, cmd: None  # "fail", "kill before", "kill after"
 
@@ -85,6 +85,7 @@ class World(pm.System):
 
     def mail(self, subject, body):
         self.mails.append(subject)
+        self.mail_bodies.append(body)
 
     def ntfy(self, title, message, priority):
         self.pushes.append(priority)
@@ -276,6 +277,11 @@ class Case(unittest.TestCase):
     def maintenance(self, world, name="run", **kw):
         return pm.Maintenance(system=world, state_dir=self.dir / name, **kw)
 
+    def checked(self, world, name="run", **kw):
+        """Ready to run: the packages have been listed by `check`, as they are before any window."""
+        self.maintenance(world, name).check()
+        return self.maintenance(world, name, **kw)
+
 
 class CheckTest(Case):
     def verdict(self, world=None, **kw):
@@ -341,7 +347,7 @@ class RunTest(Case):
     def test_success(self):
         w = World()
         before = w.snapshot()
-        self.assertTrue(self.maintenance(w, scheduled=True).run())
+        self.assertTrue(self.checked(w, scheduled=True).run())
         self.assertEqual(w.snapshot(), before)
         self.assertEqual((w.kernel, w.boots), (NEW, 2))
         self.assertEqual((w.mails, w.pushes), (["Proxmox maintenance succeeded"], []))
@@ -355,15 +361,66 @@ class RunTest(Case):
             "argocd-application-controller --replicas=1")]
         self.assertEqual(order, sorted(order))
 
+    def assert_not_started(self, w, *reasons):
+        """Aborted in `prepare`: nothing stopped, no hold, and an email that says why."""
+        state = json.loads((self.dir / "run" / "state.json").read_text())
+        self.assertEqual((state["status"], state["changed"]), ("aborted", False))
+        self.assertEqual((w.mails, w.pings, w.boots), (["Proxmox maintenance didn't start"], [], 1))
+        self.assertFalse(self.hold())
+        for reason in reasons:
+            self.assertIn(reason, w.mail_bodies[0])
+
+    def test_packages_that_changed_since_the_check_are_not_installed(self):
+        kernel = "proxmox-kernel-7.0.14-36-pve-signed"
+        for expected, change in {
+            "pve-qemu-kvm 11.0.3-1 (new)": lambda w: w.updates.update({"pve-qemu-kvm": "11.0.3-1"}),
+            "pve-container 6.1.31 (was 6.1.30)": lambda w: w.updates.update({"pve-container": "6.1.31"}),
+            "pve-container (no longer pending)": lambda w: w.updates.pop("pve-container"),
+            f"{kernel} 7.0.14-36+1 (was 7.0.14-36)": lambda w: w.updates.update({kernel: "7.0.14-36+1"}),
+        }.items():
+            with self.subTest(expected):
+                w = World()
+                m = self.checked(w)
+                before = w.snapshot()
+                change(w)
+                self.assertFalse(m.run())
+                self.assert_not_started(w, expected)
+                self.assertEqual((w.changes, w.snapshot()), (0, before))
+                # Checking again, which is when the new list gets reviewed, clears the way.
+                self.assertTrue(self.checked(w).run())
+
+    def test_packages_that_change_during_the_download_are_not_installed(self):
+        w = World()
+        before = w.snapshot()
+
+        def refresh(n, line):
+            if "--download-only" in line:
+                w.updates["pve-qemu-kvm"] = "11.0.3-1"
+        w.intercept = refresh
+        self.assertFalse(self.checked(w).run())
+        self.assert_not_started(w, "pve-qemu-kvm 11.0.3-1 (new)")
+        self.assertEqual((len(w.log), w.snapshot()), (1, before))  # only the download
+
+    def test_does_not_start_without_a_check(self):
+        w = World()
+        self.assertFalse(self.maintenance(w, force=True).run())
+        self.assert_not_started(w, "run `check` first")
+        self.assertEqual(w.changes, 0)
+
+    def test_only_a_check_that_refreshed_the_lists_counts(self):
+        w = World()
+        self.maintenance(w, dry_run=True).check()
+        self.assertFalse((self.dir / "run" / "checked.json").exists())
+
     def test_dry_run_changes_nothing(self):
         w = World()
-        self.assertTrue(self.maintenance(w, dry_run=True).run())
+        self.assertTrue(self.checked(w, dry_run=True).run())
         self.assertEqual((w.changes, w.mails, w.pings), (0, [], []))
         self.assertFalse((self.dir / "run" / "state.json").exists())
 
     def total_changes(self):
         w = World()
-        self.maintenance(w, "count").run()
+        self.checked(w, "count").run()
         return w.changes
 
     def test_any_command_failing_for_good_still_restores(self):
@@ -379,7 +436,7 @@ class RunTest(Case):
                 return "fail" if line in broken and i < n + 5 else None
             w.intercept = intercept
             name = f"fail-{n}"
-            clean = self.maintenance(w, name).run()
+            clean = self.checked(w, name).run()
             with self.subTest(n=n, command=broken[0]):
                 if clean:  # a retry got past it, or the reboot command's exit code was ignored
                     self.assertEqual(w.snapshot(), before)
@@ -406,7 +463,7 @@ class RunTest(Case):
                 w.intercept = intercept
                 name = f"{when}-{n}"
                 with self.assertRaises(Killed):
-                    self.maintenance(w, name).run()
+                    self.checked(w, name).run()
                 with self.subTest(when=when, n=n, command=killed[0]):
                     self.assertFalse(self.maintenance(w, name).run())  # what systemd does
                     self.assertEqual(w.snapshot(), before)
@@ -422,7 +479,7 @@ class RunTest(Case):
         w = World()
         before = w.snapshot()
         w.intercept = lambda n, line: "fail" if "systemd-run" in line else None
-        self.assertFalse(self.maintenance(w).run())
+        self.assertFalse(self.checked(w).run())
         self.assertEqual((w.boots, w.snapshot()), (1, before))
         self.assertTrue(self.hold())
 
@@ -430,7 +487,7 @@ class RunTest(Case):
         w = World()
         before = w.snapshot()
         w.host_down_for = 5 * pm.HOUR
-        self.assertFalse(self.maintenance(w).run())
+        self.assertFalse(self.checked(w).run())
         self.assertIn("Proxmox maintenance needs you", w.mails)
         self.assertIn(5, w.pushes)
         self.assertEqual(w.snapshot(), before)
@@ -450,14 +507,14 @@ class RunTest(Case):
                     w.database = "nas"
                     return 1, "", "cut off"
                 w.nas_outage = partway
-                self.assertEqual(self.maintenance(w, verb).run(), verb == "finish")
+                self.assertEqual(self.checked(w, verb).run(), verb == "finish")
                 self.assertEqual(w.snapshot(), before)
 
     def test_argocd_stays_off_if_restock_radar_cannot_be_moved_back(self):
         w = World()
         before = w.snapshot()
         w.intercept = lambda n, line: "fail" if "nas-outage.sh finish" in line else None
-        self.assertFalse(self.maintenance(w).run())
+        self.assertFalse(self.checked(w).run())
         self.assertEqual((w.workloads[ARGO], w.database), (0, "standby"))
         self.assertEqual(w.workloads["deployment", "homeassistant", "homeassistant"], 1)
         w.intercept = lambda n, line: None
