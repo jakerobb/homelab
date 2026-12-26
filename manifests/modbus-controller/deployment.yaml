@@ -1,6 +1,7 @@
 # Own image (github.com/jakerobb/modbus-eth-controller), a static Go binary on
-# `scratch`. Its publish workflow pushes a YYYYMMDD tag on every push to main;
-# Renovate tracks that tag like any other image.
+# `scratch`. Its publish workflow runs on every push to main and tags each image
+# with a UTC timestamp (YYYYMMDDHHMMSS); Renovate tracks that tag like any other
+# image.
 #
 # Talks to the Waveshare relay board at modbus.lan:4196 (IoT VLAN; see
 # manifests/lan-routes/modbus-relay.yaml for its web UI), which is reachable

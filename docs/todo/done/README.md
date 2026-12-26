@@ -97,5 +97,6 @@ lives. Roughly grouped by topic rather than strict chronological order.
 - [Old Compose data removed from rpi5-1](old-compose-data-removed-from-rpi5-1.md)
 - [Repo cleanup after the Home Assistant and Scrypted moves](repo-cleanup-after-the-home-assistant-and-scrypted-moves.md)
 - [Home Assistant pointed at in-cluster addresses](home-assistant-pointed-at-in-cluster-addresses.md)
+- [Go app manifests' image tag comments (2026-12-26)](go-app-manifests-image-tag-comments.md)
 - [Go apps: shared CI, required checks and Renovate coverage](go-apps-shared-ci-required-checks-and-renovate-coverage.md)
 - [Dropped the matter-server and Z-Wave JS WebSocket VIPs](dropped-the-matter-server-and-z-wave-js-websocket-vips.md)
