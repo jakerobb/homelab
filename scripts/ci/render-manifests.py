@@ -45,8 +45,10 @@ THIS_REPO_URLS = {
 }
 
 # What the cluster runs, passed to `helm template` so charts that gate on
-# .Capabilities render the same templates they would under ArgoCD.
-KUBE_VERSION = os.environ.get("KUBE_VERSION", "1.37.1")
+# .Capabilities render the same templates they would under ArgoCD. Bump it
+# after each Kubernetes upgrade (it's in the rolling-node-change skill).
+# Renovate deliberately doesn't: it would get ahead of the cluster.
+KUBE_VERSION = os.environ.get("KUBE_VERSION", "1.37.4")
 API_VERSIONS = [
     "monitoring.coreos.com/v1",
     "gateway.networking.k8s.io/v1",

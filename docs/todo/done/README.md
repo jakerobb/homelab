@@ -3,6 +3,7 @@
 Completed cluster-readiness work, kept for reference — what was decided, why, and where the resulting configuration
 lives. Roughly grouped by topic rather than strict chronological order.
 
+- [CI renders on the cluster's Kubernetes version (2026-12-26)](ci-renders-on-the-clusters-kubernetes-version.md)
 - [Linode workload migration (2026-12-23)](linode-workload-migration.md)
 - [Proxmox host updates and reboot (2026-12-17)](proxmox-host-updates-and-reboot.md)
 - [Talos v1.14.8 on every node, Pi 5 boot fixed (2026-12-16)](talos-v1-14-8-on-every-node-pi-5-boot-fixed.md)
