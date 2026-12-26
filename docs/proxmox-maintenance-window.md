@@ -34,7 +34,9 @@ desktop app runs a missed task late, and that could take the house down mid-morn
 
 ## What it does
 
-1. **Prepare.** Repeats the checks, downloads the packages, backs up Proxmox's config and etcd, and waits for backup jobs
+1. **Prepare.** Repeats the checks, and stops if the pending packages aren't the ones the last `check` listed, so nothing
+   gets installed that wasn't reviewed. (Proxmox refreshes its package lists daily on its own timers, which can fire between
+   the two.) Then it downloads the packages, backs up Proxmox's config and etcd, and waits for backup jobs
    and CI runners to finish. A failure here stops the run with nothing changed.
 2. **Stop workloads.** Stops ArgoCD's controller, records every replica count and CronJob in the namespaces that have
    volumes, then scales them to zero, Deployments (which include the operators) before StatefulSets. Moves restock-radar and
@@ -96,8 +98,8 @@ Allow runs again:
 
 ## Running it by hand
 
-On rpi5-1. `check` refreshes the package lists and says whether it would go ahead. `--force` skips the due date and the
-kernel's age, but no other check:
+On rpi5-1. `check` refreshes the package lists and says whether it would go ahead. Always run it first: `start` only installs
+the packages that the last `check` listed. `--force` skips the due date and the kernel's age, but no other check:
 
 ```bash
 ~/bin/proxmox-maintenance.py check --force

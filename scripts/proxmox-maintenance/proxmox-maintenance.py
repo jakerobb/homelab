@@ -9,7 +9,8 @@ throughout. See docs/proxmox-maintenance-window.md.
               or the VMs (it does refresh Proxmox's package lists).
               Exit code 0 = go, 10 = not due, 20 = blocked
   start       run the window, detached, as the systemd unit `proxmox-maintenance`.
-              Installs what the last `check` saw, so run that first
+              Installs what the last `check` saw, and nothing else: if the pending
+              packages have changed since, or there was no `check`, it doesn't start
   skip REASON email why a scheduled window isn't going ahead
   status      what the current or last run did
   resume      finish restoring after a run that was interrupted or gave up
@@ -144,6 +145,7 @@ class Maintenance:
         # A dry run keeps its own state, so it can't be mistaken for a real run.
         self.state_file = self.dir / ("dry-run.json" if dry_run else "state.json")
         self.hold_file = self.dir / "HOLD"
+        self.checked_file = self.dir / "checked.json"  # the packages the last `check` listed
         self.state = {}
 
     # --- plumbing -------------------------------------------------------------------
@@ -165,12 +167,16 @@ class Maintenance:
         """Atomic, and called before the change it describes, so a crash can only leave
         us restoring something that didn't need it."""
         self.state.update(changes)
-        tmp = self.state_file.with_suffix(".tmp")
+        self.write_json(self.state_file, self.state)
+
+    @staticmethod
+    def write_json(path, data):
+        tmp = path.with_suffix(".tmp")
         with open(tmp, "w") as f:
-            json.dump(self.state, f, indent=2)
+            json.dump(data, f, indent=2)
             f.flush()
             os.fsync(f.fileno())
-        tmp.replace(self.state_file)
+        tmp.replace(path)
 
     def phase(self, name):
         self.log(f"== {name}")
@@ -357,6 +363,8 @@ class Maintenance:
             self.pve("apt-get -qq -o DPkg::Lock::Timeout=300 update", timeout=10 * MINUTE)
 
         updates, removals = self.pending()
+        if refresh and not self.dry_run:
+            self.write_json(self.checked_file, {"updates": updates, "removals": removals})
         running, newest = self.kernels()
         days = self.uptime_days()
         info.update(days_since_boot=round(days, 1), running_kernel=running,
@@ -422,6 +430,24 @@ class Maintenance:
                 out.append(f"nas-outage.sh plan failed: {err.strip()[-300:]}")
         return out
 
+    def require_checked(self, updates, removals):
+        """Aborts unless these are the packages the last `check` listed, which someone has
+        reviewed. Proxmox refreshes its package lists on its own timers, so they can change
+        between `check` and `start`."""
+        try:
+            checked = json.loads(self.checked_file.read_text())
+        except FileNotFoundError:
+            raise Abort("nobody has reviewed the pending packages: run `check` first") from None
+        old = checked["updates"]
+        changes = [f"{p} {v}" + (f" (was {old[p]})" if p in old else " (new)")
+                   for p, v in updates.items() if old.get(p) != v]
+        changes += [f"{p} (no longer pending)" for p in old if p not in updates]
+        changes += [f"{p} (would now be removed)" for p in removals if p not in checked["removals"]]
+        changes += [f"{p} (no longer removed)" for p in checked["removals"] if p not in removals]
+        if changes:
+            raise Abort("the pending packages have changed since the last `check`, so nobody has reviewed "
+                        f"them: {', '.join(changes)}. Run `check` again")
+
     # --- the window -----------------------------------------------------------------
 
     def run(self):
@@ -454,14 +480,18 @@ class Maintenance:
     def prepare(self):
         """Everything that can fail while nothing is down yet."""
         self.phase("prepare")
-        # No refresh: install the packages the last `check` saw, which someone has reviewed.
+        # No refresh: it could only find packages that nobody has reviewed.
         result = self.check(START_WINDOW, refresh=False)
         if result["verdict"] != "go":
             raise Abort("; ".join(result["reasons"]))
+        self.require_checked(result["updates"], result["removals"])
         self.save(updates=result["updates"], old_kernel=result["running_kernel"])
         self.change(self.on_proxmox(
             "DEBIAN_FRONTEND=noninteractive apt-get -y -q -o DPkg::Lock::Timeout=300 "
             "--download-only full-upgrade"), 30 * MINUTE)
+        # Again, in case the lists changed just before the download. From here on it doesn't
+        # matter if they do: `upgrade` only installs what's already downloaded.
+        self.require_checked(*self.pending())
         self.change(self.on_proxmox("/usr/local/sbin/proxmox-config-backup.sh"), 5 * MINUTE)
         self.change([ETCD_BACKUP], 15 * MINUTE)
         self.save(readonly_before=self.readonly_lines())
