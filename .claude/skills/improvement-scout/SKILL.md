@@ -1,6 +1,6 @@
 ---
 name: improvement-scout
-description: The weekly improvement scout, run by the improvement-scout scheduled task. Finds bug fixes, performance, test, documentation and code-quality improvements across the five homelab repos and opens one todo-item PR per finding. Use only when that task or Jake asks for the improvement scout.
+description: The weekly improvement scout, run by the improvement-scout scheduled task. Finds bug fixes, performance, test, documentation and code-quality improvements across Jake's active repos and opens one todo-item PR per finding. Use only when that task or Jake asks for the improvement scout.
 effort: xhigh
 ---
 
@@ -11,19 +11,23 @@ task puts `~/dev/homelab` on an up-to-date `main` and then invokes this skill, s
 frontmatter's `effort: xhigh` is why it's a skill: a scheduled task can't set effort itself. The text below is the
 prompt, addressed to Claude.
 
-Look for opportunities for improvement across the five homelab repos, write each one up as a todo item in its own
+Look for opportunities for improvement across Jake's active repos, write each one up as a todo item in its own
 repository, and open one PR per item. You find and describe work; you don't do it. No PR from this routine changes code,
 config or existing docs. Each one adds a single new file: the todo item.
 
 The repos, all under `github.com/jakerobb/`:
 
-| Repo                    | Where todo items go |
-|-------------------------|---------------------|
-| `homelab`               | `docs/todo/ready/`  |
-| `restock-radar`         | `docs/todo/`        |
-| `truenas-exporter`      | `docs/todo/`        |
-| `modbus-eth-controller` | `docs/todo/`        |
-| `nut-relay`             | `docs/todo/`        |
+| Repo                    | What it is                                        | Where todo items go |
+|-------------------------|---------------------------------------------------|---------------------|
+| `homelab`               | The cluster and everything around it              | `docs/todo/ready/`  |
+| `restock-radar`         | Go app                                            | `docs/todo/`        |
+| `truenas-exporter`      | Go app                                            | `docs/todo/`        |
+| `modbus-eth-controller` | Go app                                            | `docs/todo/`        |
+| `nut-relay`             | Go app                                            | `docs/todo/`        |
+| `math-facts`            | React app                                         | `docs/todo/`        |
+| `jakerobb-dev`          | The jakerobb.dev site, a Next.js static export    | `docs/todo/`        |
+| `car-calculators`       | React app that jakerobb.dev loads                 | `docs/todo/`        |
+| `network-designer`      | React app that jakerobb.dev loads                 | `docs/todo/`        |
 
 Each PR touches only its own new file, never a shared one like a README list, so several open PRs in one repo
 can't conflict with each other: they merge in any order.
@@ -35,7 +39,8 @@ a new temporary directory and work only there:
 
 ```bash
 WORK=$(mktemp -d -t improvement-scout)
-for r in homelab restock-radar truenas-exporter modbus-eth-controller nut-relay; do
+for r in homelab restock-radar truenas-exporter modbus-eth-controller nut-relay \
+         math-facts jakerobb-dev car-calculators network-designer; do
   git clone --quiet "git@github.com:jakerobb/$r.git" "$WORK/$r"
 done
 ```
@@ -66,18 +71,20 @@ files themselves, not just the lists.
 
 ## 3. Look for improvements
 
-Read each repo's README, CLAUDE.md (if any), DESIGN.md (if any) and docs first, so you know what the code is meant to
-do. Then look. Start with what changed since the last run (`git log --since="8 days ago" --stat`), since that's where
-new problems are freshest, and then spend the rest of your effort on a deeper look at one area per repo. Rotate the
-area week by week so the whole codebase gets covered over time: list the repo's top-level source directories (or, for
-`homelab`, its top-level directories plus `argocd/apps/*`), sort them, and take index `$(date +%V)` mod the count.
+Read each repo's README, CLAUDE.md or AGENTS.md (if any), DESIGN.md (if any) and docs first, so you know what the code
+is meant to do. Then look. Start with what changed since the last run (`git log --since="8 days ago" --stat`), since
+that's where new problems are freshest, and then spend the rest of your effort on a deeper look at one area per repo.
+Rotate the area week by week so the whole codebase gets covered over time: list the repo's top-level source
+directories (or, for `homelab`, its top-level directories plus `argocd/apps/*`; where most of the code is under `src/`,
+use the directories inside it instead), sort them, and take index `$(date +%V)` mod the count.
 
 Eligible kinds, roughly in priority order:
 
 1. **Bug fixes.** Something that is wrong today: a wrong result, a missed error, a race, a leak, a config that doesn't
    do what its comment says, a script that breaks on an edge case. Confirm it by reading the code paths end to end. If
-   a test or a quick local run would show it, do that (`go test ./...`, `go vet ./...`, `shellcheck`, `npm test`). Live
-   tests are fine too; see [Testing against live systems](#testing-against-live-systems) below.
+   a test or a quick local run would show it, do that (`go test ./...`, `go vet ./...`, `shellcheck`; in the Node repos,
+   `npm ci` and then the scripts in `package.json`). Live tests are fine too; see
+   [Testing against live systems](#testing-against-live-systems) below.
 2. **Performance improvements.** Wasted work with a real cost: an N+1 query, repeated parsing or allocation in a hot
    loop, a missing index, a sync that could be incremental, an oversized resource request, a job that runs far more
    often than it needs to. Say why it matters at this homelab's scale; a micro-optimization in code that runs once a
@@ -91,9 +98,10 @@ Eligible kinds, roughly in priority order:
    the text should say only how things work now. The exception is a document that is deliberately historical, such as
    anything in `docs/todo/done/`, a post-mortem, or a dated audit record; leave those alone.
 5. **Code quality.** Duplication worth removing (DRY), a type or function doing too many jobs, a dependency that
-   should be inverted (SOLID), hard-to-follow code, and inconsistency between places that should match (between the
-   four Go repos especially, which share CI and conventions). Only propose a change if it makes the code easier to
-   change or understand; not churn for style.
+   should be inverted (SOLID), hard-to-follow code, and inconsistency between places that should match (the four Go
+   repos especially, which share CI and conventions, and `car-calculators` and `network-designer`, which have copies of
+   the same publishing scripts and build config). Only propose a change if it makes the code easier to change or
+   understand; not churn for style.
 
 ### Testing against live systems
 
@@ -108,6 +116,8 @@ Make a best effort to avoid outages:
   clean them up before the run ends.
 - Don't restart, scale, drain, patch, or delete anything you didn't create, and don't change config, secrets, or
   storage. A fix is the todo item's job, not this routine's.
+- Don't run any repo's publish or promote workflow, or its upload scripts. They change what's on jakerobb.dev and its
+  beta site.
 - Keep load small: no load tests, and no queries that scan a whole large table when a `LIMIT` would do.
 
 If you cause an outage anyway, try the trivial fix first (delete your test pod, restart the pod you knocked over) and
@@ -180,9 +190,10 @@ For each item, in that repo's clone:
    `DOCS_GIT_DATES=false NO_MKDOCS_2_WARNING=1 ~/.local/bin/mkdocs build --strict -f docs-site/mkdocs.yml`. (`mkdocs`
    is installed with pipx at the version in `docs-site/requirements.txt`, and the routine's shell may not have
    `~/.local/bin` on its PATH. If it's missing, say so in the report and rely on the PR's lint check.)
-5. Commit with a plain subject (`Todo: <title>`) and no trailer lines. The repos require signed commits; the Mac's git
-   config signs automatically, so don't pass any signing flags, and if the commit is refused for signing, stop and
-   report that rather than working around it.
+5. Stage only the new file (and `docs/todo/README.md`, if step 3 had you create it): builds and dev servers can rewrite
+   tracked files. Commit with a plain subject (`Todo: <title>`) and no trailer lines. The repos require signed
+   commits; the Mac's git config signs automatically, so don't pass any signing flags, and if the commit is refused for
+   signing, stop and report that rather than working around it.
 6. `git push -u origin improvement-scout/<slug>`, then open the PR:
    `gh pr create -R jakerobb/<repo> --base main --title "Todo: <title>" --body <body>`. The body says which kind of
    improvement it is (bug fix, performance, test coverage, documentation, code quality), gives the two or three
