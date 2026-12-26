@@ -14,7 +14,9 @@
 # a bad version can break the very controller applying it, and auto-sync would
 # keep re-applying it with nothing left to revert it from the UI. Merge the
 # PR, read `argocd app diff argocd`, then Sync. The ArgoManualAppOutOfSync
-# alert (manifests/deploy-alerts/) reminds you when a merge is waiting.
+# alert (manifests/deploy-alerts/) reminds you when a merge is waiting. For
+# Renovate's chart bumps, the daily upgrade checker does all of that and rolls
+# back if it goes wrong (.claude/skills/upgrade-checker/guarded_upgrade.py).
 #
 # Values come from argocd/install/values.yaml via a second source + $values
 # ref, the same file `helm install`/`helm upgrade -f` used, so there's one copy

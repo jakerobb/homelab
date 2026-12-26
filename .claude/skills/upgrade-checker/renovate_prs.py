@@ -31,18 +31,24 @@ from pathlib import Path
 
 OWNER = "jakerobb"
 CRONJOB = Path(__file__).resolve().parents[3] / "manifests/renovate/cronjob.yaml"
+GUARD = str(Path(__file__).resolve().with_name("guarded_upgrade.py"))
 HOLD_LABEL = "hold"
 MARKER = "<!-- renovate-hold: {} -->"
 
 # Generated files: their content follows from the manifest next to them.
 LOCK_FILES = ("package-lock.json", "go.mod", "go.sum", ".terraform.lock.hcl")
 
-# homelab only. Never merged here. Cilium and ArgoCD sync by hand, so a merge
-# wouldn't deploy them; a bad matterjs-server can strand the commissioned devices.
-MANUAL = re.compile(r"^(argocd/apps/(cilium|argocd|matter-server)|manifests/matter-server)/")
-# homelab only. Weekdays, one a day between the two classes. An attended update (the
-# house, DNS, alert delivery) may skip that to repair something broken. Storage never
-# may: a bad storage update can turn an outage into data loss.
+# homelab only. These need a way back saved first, which guarded_upgrade.py does (and it
+# syncs Cilium and ArgoCD, which don't sync by themselves).
+GUARDED = {
+    "cilium": re.compile(r"^(argocd/apps|talos)/cilium/"),
+    "argocd": re.compile(r"^argocd/(apps/argocd|install)/"),
+    "matter-server": re.compile(r"^(argocd/apps|manifests)/matter-server/"),
+}
+# homelab only. Weekdays, one a day between these and the guarded ones. An attended update
+# (the house, DNS, alert delivery) may skip that to repair something broken. Storage never
+# may: a bad storage update can turn an outage into data loss. Nor may a guarded one: its
+# checks only mean something if everything was healthy before.
 ATTENDED = re.compile(
     r"^(argocd/apps|manifests|docker-compose)/"
     r"(homeassistant|zwave-js-ui|zigbee2mqtt|mosquitto|unbound|external-dns|ntfy|ntfy-alertmanager)/"
@@ -50,7 +56,7 @@ ATTENDED = re.compile(
 STORAGE = re.compile(
     r"^(argocd/apps|manifests)/(democratic-csi|democratic-csi-nfs|local-path-provisioner|external-snapshotter)/"
 )
-CLASSES = ("manual", "storage", "attended")  # strictest first
+ONE_A_DAY = ("guarded", "storage", "attended")  # strictest first
 COMPOSE_FILE = "docker-compose/docker-compose.yml"
 
 
@@ -86,12 +92,17 @@ def normalise(line):
     return line.strip()
 
 
+def minor(line):
+    found = re.search(r"targetRevision:\s*v?(\d+\.\d+)\.", line)
+    return found and found[1]
+
+
 def read_diff(repo, number):
-    """Return (problems, class, key). The key names what is being updated to: it
+    """Return (problems, class, key, guarded apps). The key names what is being updated to: it
     survives a rebase, and changes when Renovate moves the PR to another version."""
     pages = gh_json("api", "--paginate", "--slurp", f"repos/{OWNER}/{repo}/pulls/{number}/files?per_page=100")
     files = [f for page in pages for f in page]
-    problems, added_all, kinds = [], [], set()
+    problems, added_all, kinds, guarded = [], [], set(), set()
     for f in files:
         name = f["filename"]
         lock = name.rsplit("/", 1)[-1] in LOCK_FILES
@@ -106,17 +117,23 @@ def read_diff(repo, number):
         elif not lock and sorted(map(normalise, added)) != sorted(map(normalise, removed)):
             problems.append(f"{name} changes more than versions")
         if repo == "homelab":
-            if MANUAL.match(name):
-                kinds.add("manual")
+            app = next((a for a, files in GUARDED.items() if files.match(name)), None)
+            if app:
+                kinds.add("guarded")
+                guarded.add(app)
+                if app == "cilium" and set(filter(None, map(minor, added))) != set(filter(None, map(minor, removed))):
+                    problems.append("a new Cilium minor version: Jake picks the time")
             elif STORAGE.match(name):
                 kinds.add("storage")
             elif ATTENDED.match(name) or (name == COMPOSE_FILE and any("unbound" in x for x in added)):
                 kinds.add("attended")
     if not files:
         problems.append("empty diff")
-    kind = next((k for k in CLASSES if k in kinds), "normal")
+    if len(guarded) > 1:
+        problems.append("updates more than one guarded app")
+    kind = next((k for k in ONE_A_DAY if k in kinds), "normal")
     key = hashlib.sha256("\n".join(sorted(added_all)).encode()).hexdigest()[:16]
-    return problems, kind, key
+    return problems, kind, key, sorted(guarded)
 
 
 FIELDS = ("number,title,url,state,isDraft,author,baseRefName,headRefName,headRefOid,isCrossRepository,"
@@ -140,7 +157,7 @@ def is_renovates(pr):
 
 
 def evaluate(repo, pr):
-    blockers, kind, key = read_diff(repo, pr["number"])
+    blockers, kind, key, guarded = read_diff(repo, pr["number"])
     labels = {x["name"] for x in pr["labels"]}
     if not is_renovates(pr):
         blockers.append("not a Renovate branch of this repo")
@@ -157,13 +174,11 @@ def evaluate(repo, pr):
         blockers.append("checks not green: " + (", ".join(bad) or "none reported"))
     if "automerge" in labels:
         blockers.append("Renovate merges this one itself")
-    if kind == "manual":
-        blockers.append("manual: never merged by the skill")
     held = any(c["author"]["login"] == OWNER and MARKER.format(key) in c["body"] for c in pr["comments"])
     if held:
         blockers.append("held at this version")
     return {"repo": repo, "number": pr["number"], "title": pr["title"], "url": pr["url"], "sha": pr["headRefOid"],
-            "opened": pr["createdAt"], "class": kind, "held": held, "key": key, "blockers": blockers}
+            "opened": pr["createdAt"], "class": kind, "guarded": guarded, "held": held, "key": key, "blockers": blockers}
 
 
 def merged_since(repo, since):
@@ -175,16 +190,22 @@ def merged_since(repo, since):
 
 def timing_refusal(kind, fixes, now=None):
     """Why an update of this class can't merge right now, or None."""
-    if kind not in ("attended", "storage") or (fixes and kind == "attended"):
+    if kind not in ONE_A_DAY or (fixes and kind == "attended"):
         return None
     now = now or datetime.now().astimezone()
     if now.weekday() > 4:
         return f"{kind} updates merge on weekdays only"
     midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     for p in merged_since("homelab", midnight):
-        if read_diff("homelab", p["number"])[1] in ("attended", "storage"):
-            return f"an attended or storage update already merged today (#{p['number']})"
+        if read_diff("homelab", p["number"])[1] in ONE_A_DAY:
+            return f"a guarded, attended or storage update already merged today (#{p['number']})"
     return None
+
+
+def not_prepared(app):
+    """Why this guarded app can't be upgraded right now, or None."""
+    r = subprocess.run([sys.executable, GUARD, "ready", app], capture_output=True, text=True)
+    return f"{app}: {(r.stderr or r.stdout).strip() or 'no way back saved'}" if r.returncode else None
 
 
 def open_prs(repo):
@@ -209,7 +230,7 @@ def cmd_merge(repo, number, sha, flag=None, fixes=None):
     if result["sha"] != sha:
         blockers.append("the PR has changed since it was reviewed")
     if not blockers:
-        blockers += filter(None, [timing_refusal(result["class"], fixes)])
+        blockers += filter(None, [timing_refusal(result["class"], fixes), *map(not_prepared, result["guarded"])])
     if blockers:
         sys.exit(f"REFUSED {repo}#{number}: " + "; ".join(blockers))
     gh("pr", "merge", str(number), "-R", f"{OWNER}/{repo}", "--squash", "--match-head-commit", sha)
@@ -247,8 +268,9 @@ def cmd_merged(hours="25"):
 
 
 def cmd_check(repo, number):
-    problems, kind, key = read_diff(repo, number)
-    print(json.dumps({"repo": repo, "number": number, "class": kind, "key": key, "problems": problems}))
+    problems, kind, key, guarded = read_diff(repo, number)
+    print(json.dumps({"repo": repo, "number": number, "class": kind, "guarded": guarded, "key": key,
+                      "problems": problems}))
 
 
 if __name__ == "__main__":

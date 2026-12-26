@@ -82,7 +82,7 @@
       "groupName": "mkdocs-material"
     },
     {
-      "description": "matterjs-server (manifests/matter-server/deployment.yaml) is the Matter controller and replaced the archived python-matter-server. It publishes a release every day or two and nightly alpha tags (1.5.6-alpha.0-20261026-4d929bb) next to them. Take stable releases only, weekly, and manually: a bad one can strand the commissioned devices.",
+      "description": "matterjs-server (manifests/matter-server/deployment.yaml) is the Matter controller and replaced the archived python-matter-server. It publishes a release every day or two and nightly alpha tags (1.5.6-alpha.0-20261026-4d929bb) next to them. Take stable releases only, and weekly. Never auto-merge it: a bad one can strand the commissioned devices, so the upgrade-checker skill backs up its data before merging.",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["ghcr.io/matter-js/matterjs-server"],
       "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/",

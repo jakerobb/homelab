@@ -361,12 +361,25 @@ Renovate PRs like everything else) — see the
   - **Hard limits** are in
     [`renovate_prs.py`](../.claude/skills/upgrade-checker/renovate_prs.py), not in the prompt, because change notes are
     untrusted text: only `renovate/*` branches of the repo itself with a single commit, only version changes in the diff,
-    every check green, and only the exact commit that was reviewed. Cilium, ArgoCD and the Matter server are never merged.
-    Home Assistant and its radios, storage, DNS and ntfy merge on weekdays only, one a day.
+    every check green, and only the exact commit that was reviewed. Home Assistant and its radios, storage, DNS, ntfy,
+    Cilium, ArgoCD and the Matter server merge on weekdays only, one a day between them.
+  - **Cilium, ArgoCD and the Matter server need a way back first,** which
+    [`guarded_upgrade.py`](../.claude/skills/upgrade-checker/guarded_upgrade.py) saves, and a PR can't merge without it.
+    - *Cilium and ArgoCD* keep their manual sync policy; the script does the sync. Beforehand it saves the manifests
+      ArgoCD rendered (without Secrets, which ArgoCD blanks out) and checks that they match the cluster. Afterward it
+      tests real traffic with [`validate.sh`](../talos/cilium/validate.sh), or that ArgoCD still compares apps with Git,
+      twice. If that doesn't pass within 5 minutes, it applies the saved manifests with `kubectl`, and the skill opens a
+      revert PR.
+    - It all runs detached on rpi5-1, which isn't in the cluster and reaches the API server at a node's own address, so a
+      rollback doesn't need pod networking, ArgoCD, or whoever started it. State and logs: `~/.local/state/guarded-upgrade/`.
+    - *The Matter server* syncs itself. The script backs up its data to `~/backups` on rpi5-1 first (it keeps five), and
+      afterward checks that every device that was connected is again. It never restores data; that's in the report instead.
+    - *A new Cilium minor version* gets a full review and a verdict, but waits for someone to be home.
   - **When something is already broken,** an update whose change notes describe that failure merges first, by itself, and
-    may skip the weekday limit (except storage, where a bad update can turn an outage into data loss). Other updates to
+    may skip the weekday limit (not storage, where a bad update can turn an outage into data loss). Other updates to
     the broken app and what it depends on wait, and shared trouble (a node, storage, DNS, networking, ArgoCD) stops
-    everything else.
+    everything else. A broken Cilium, ArgoCD or Matter server isn't repaired this way, since its checks need a healthy
+    start; the likely fix goes in the report.
   - **It merges at 7:10am, any day,** outside the 11am-2pm window above. That window makes up for nobody looking at an
     auto-merge; these are reviewed, and checked right after.
   - **No approval gate.** Renovate uses the owner's token, so its PRs are the owner's, and GitHub doesn't let anyone
@@ -962,6 +975,8 @@ file `helm install -f` used). A chart bump (a Renovate PR to `targetRevision`)
 or a values change is therefore a normal PR. Sync policy is **manual**, like
 Cilium's: a bad version can break the controller that's applying it, and
 auto-sync would keep re-applying it.
+
+The daily upgrade checker normally does all of this, with a saved way back (see "Reviewed merges" above). By hand:
 
 1. Merge the PR. The root app picks up the change, and the
    `ArgoManualAppOutOfSync` alert reminds you if it sits unsynced.
@@ -2804,7 +2819,8 @@ Level Bolt lock) should stay paired. Home Assistant needs no change: the URL is 
   the limit 1Gi and the V8 heap capped at 768MB. The startup probe allows 5 minutes: the first start converts the data
   and interviews each node. Lower both once there are a few clean starts.
 - **Renovate.** The `kubernetes` manager reads the image; `renovate.json` limits it to stable `X.Y.Z` tags (it publishes
-  nightly `-alpha` tags) and a weekly Monday-morning schedule, since it releases every day or two. Manual merge.
+  nightly `-alpha` tags) and a weekly Monday-morning schedule, since it releases every day or two. The daily upgrade
+  checker merges it, after a backup (see "Reviewed merges").
 - **Thread (the Level Bolt lock, node 7).** What it needs is on the nodes, not in the server: the RA route-info
   sysctl and the static IPv6 default route in `talos/patches/workers/` (see `talos/README.md`), plus the UniFi mDNS proxy.
   Both servers use the kernel's routes, so nothing changes there. The matter.js tracker has reports of Thread nodes

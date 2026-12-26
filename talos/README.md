@@ -326,7 +326,9 @@ DaemonSet reported `Running`/Healthy the whole time traffic was actually
 broken — exactly what ArgoCD's resource-status health checks would also
 have missed. Treat syncing as a conscious, one-at-a-time action: Sync, then
 run [`cilium/validate.sh`](cilium/validate.sh) from rpi5-1 (or anywhere on
-the LAN) before trusting it — it curls every LoadBalancer IP and HTTPRoute
+the LAN) before trusting it (the daily upgrade checker does both for Renovate's patch
+releases, and rolls back if it fails; see "Reviewed merges" in
+[`../argocd/README.md`](../argocd/README.md#renovate-dependency-updates-decided-and-deployed-2026-09-16)) — it curls every LoadBalancer IP and HTTPRoute
 hostname from outside the cluster and checks each agent's actual datapath
 mode, instead of just asking Kubernetes whether the pods are Ready.
 

@@ -14,12 +14,14 @@ below is the prompt, addressed to Claude.
 Do this before the health check, so the health check also covers whatever you merged.
 
 **What you may do.** Jake has authorized this routine to merge Renovate's PRs without asking, as an exception to his
-standing "never commit or push" rule. It covers exactly three things: merging through the script below, adding the
-`hold` label with a comment, and opening (never merging) a PR that reverts one of today's merges. Anything else still
-stops at working-tree changes.
+standing "never commit or push" rule. It covers exactly four things: merging through the script below, adding the
+`hold` label with a comment, opening (never merging) a PR that reverts one of today's merges, and syncing Cilium or ArgoCD
+(and rolling them back) through `guarded_upgrade.py` right after merging their update. Anything else still stops at
+working-tree changes.
 
 [`renovate_prs.py`](renovate_prs.py) enforces the hard limits. If it refuses a merge, that's the answer: never merge with
-`gh pr merge`, the API or `--admin` instead, and don't edit the script to get a PR through.
+`gh pr merge`, the API or `--admin` instead, and don't edit the script to get a PR through. The same goes for
+[`guarded_upgrade.py`](guarded_upgrade.py): never sync those two any other way.
 
 1. **Is anything already broken?** Healthy means this prints no nodes, no apps, and no alerts below the header:
    ```bash
@@ -39,9 +41,10 @@ stops at working-tree changes.
    - **Otherwise, hold back only what's affected.** If one app is broken, don't merge updates to that app or to anything it
      depends on; the rest can merge.
    - **Merge nothing else at all** while the trouble is shared: a node down, storage, DNS, networking, ArgoCD, or a
-     critical alert you can't pin to one app.
-   - **If the likely fix can't be merged here** (Cilium, ArgoCD, the Matter server, storage on a weekend, a PR that's held,
-     too new, or left to Renovate), put it at the top of the report for Jake, with the evidence.
+     critical alert you can't pin to one app. Cilium or ArgoCD being OutOfSync only because an earlier update was rolled
+     back, with its revert PR still open, isn't trouble; remind Jake to merge the revert.
+   - **If the likely fix can't be merged here** (a guarded app that's the broken one, since its checks need a healthy
+     start; storage or a guarded app on a weekend; a PR that's held, too new, or left to Renovate), put it at the top of the report for Jake, with the evidence.
 
    "Hold back" means leave the PR alone for today, without the `hold` label or a comment; say why in the report. If this
    run is on the fallback path (no up-to-date `main` checkout), merge nothing, broken or not.
@@ -50,7 +53,11 @@ stops at working-tree changes.
    empty. Handle the rest by their blocker:
    - `Renovate merges this one itself`: ignore it.
    - `held at this version`: already reviewed, so only the one-line reminder in the report.
-   - `manual` (Cilium, ArgoCD, the Matter server): review it, then hold it, with what Jake has to do.
+   - `a new Cilium minor version`: do the full review in step 3, plus the "Before bumping" checks in
+     [`talos/README.md`](../../../talos/README.md#cilium-version-management). Then hold it with a clear verdict: safe to
+     take, or not and why. Jake isn't judging the update, only picking a time when someone is home if the network drops,
+     so the comment and the report should say: ask Claude to do the Cilium upgrade; it runs `prepare`, Jake merges, and
+     it carries on from `diff` below.
    - Failing checks: find out why. If it's a flake (a registry or chart download timing out), re-run the failed job and
      carry on; if it's the update, hold it. Checks still running: come back to it at the end.
    - Anything else (extra commits, more than versions changed, conflicts): hold it, and say which.
@@ -69,8 +76,10 @@ stops at working-tree changes.
 4. **Hold it** if any of these is true. Otherwise merge it.
    - A breaking change affects our configuration or code, or you can't tell whether it does.
    - It changes a CRD (the rendered diff shows it; for External Secrets, external-snapshotter and SigNoz's ClickHouse
-     operator, whose CRDs are applied by hand, check the chart or release itself).
-   - It migrates data one way, so going back would need a restore. Give the backup to take first.
+     operator, whose CRDs are applied by hand, check the chart or release itself). ArgoCD's own CRDs are the exception:
+     its chart applies them, and the rollback restores them.
+   - It migrates data one way, so going back would need a restore. Give the backup to take first. (For the Matter server,
+     `prepare` takes that backup, so a migration alone is no reason to hold it.)
    - It touches Terraform, and the plan is anything but `No changes`, because merging applies it. Read the `plan` job's
      log: `gh run view -R jakerobb/homelab --job <job id> --log | grep -E 'No changes|Plan:'`.
    - It's a major version and you can't find change notes.
@@ -83,10 +92,11 @@ stops at working-tree changes.
 
 5. **Merge** with `renovate_prs.py merge REPO NUMBER SHA`, using the `sha` you reviewed. App repos first, then homelab
    PRs with class `normal`. Leave the runner image and the tools it bakes in until after those: a bad runner breaks
-   `lint` for everything that follows. Last, at most one PR with class `attended` (Home Assistant and its radios, DNS,
-   ntfy) or `storage`. The script allows those on weekdays only, one a day between them; the rest wait for the next
-   weekday, and security fixes go first. `--fixes` lifts that limit for `attended`, never for `storage`: a bad storage
-   update can turn an outage into data loss. Use it only for a PR that passed step 1's test for a likely fix.
+   `lint` for everything that follows. Last, at most one PR with class `guarded` (Cilium, ArgoCD, the Matter server; see
+   "Guarded updates" below), `attended` (Home Assistant and its radios, DNS, ntfy) or `storage`. The script allows those on
+   weekdays only, one a day between them; the rest wait for the next weekday. Security fixes go first, then whichever has
+   waited longest. `--fixes` lifts that limit for `attended` only: a bad storage
+   update can turn an outage into data loss, and a guarded one needs a healthy start. Use it only for a PR that passed step 1's test for a likely fix.
 
    If a merge fails because the token lacks the `workflow` scope, leave it and tell Jake to run
    `gh auth refresh -h github.com -s workflow`.
@@ -99,6 +109,40 @@ stops at working-tree changes.
 7. **If a merge broke something,** open a revert with `gh pr revert NUMBER -R jakerobb/REPO --title ... --body ...`. Don't
    merge it: put it at the very top of the report with the evidence. If reverting wouldn't be enough (data already
    migrated, say), say what would be.
+
+### Guarded updates: Cilium, ArgoCD and the Matter server
+
+Jake doesn't know these systems well, so he's relying on your review here more than anywhere else: a "hold" hands him a
+decision he can't make. Read the change notes in full, and check each one against
+[`talos/cilium/values.yaml`](../../../talos/cilium/values.yaml),
+[`argocd/install/values.yaml`](../../../argocd/install/values.yaml) or
+[`manifests/matter-server/`](../../../manifests/matter-server/deployment.yaml). If you do hold one, say what *you* recommend.
+
+[`guarded_upgrade.py`](guarded_upgrade.py) saves a way back, and does the sync on rpi5-1, where it finishes even if this
+Mac loses the network. Do these only after everything else you merged has settled, one step at a time:
+
+1. `guarded_upgrade.py prepare APP`, with APP `cilium`, `argocd` or `matter-server`. It refuses if the app isn't healthy to
+   begin with; then skip the update today and report why. Otherwise it saves the current manifests and proves they match the
+   cluster (for the Matter server, it backs up the data and checks the copy). It's good for 3 hours.
+2. `renovate_prs.py merge ...` as usual. It refuses a guarded PR that isn't prepared.
+3. **Cilium and ArgoCD:** merging deploys nothing.
+   - `guarded_upgrade.py diff APP VERSION` waits for ArgoCD to see the merge, then prints what a sync would change on the live
+     cluster. Compare it with the rendered-diff comment you reviewed. If it holds anything that wasn't there, don't sync:
+     open a revert (step 7) and report it.
+   - `guarded_upgrade.py sync APP VERSION DIFF_ID`, then `guarded_upgrade.py status APP`, again while it exits 2. (Each can
+     take 8 minutes, so give the command 10.) It syncs, and tests real traffic for Cilium or a real refresh for ArgoCD, twice.
+     If the checks don't pass within 5 minutes, it puts the old version back by itself.
+   - `ok`: done. If `left_to_prune` isn't empty, list those leftovers in the report with
+     `argocd app sync APP --prune --core` as the cleanup; the next update can't be prepared until they're gone.
+   - `rolled back`: open a revert (step 7), because `main` still asks for the bad version. Don't try again today.
+   - Anything else (`rollback failed`, `crashed`, no result): this goes at the very top of the report. Diagnose it from
+     rpi5-1. The one change you may make is putting the saved version back again, with the script's own flags:
+     `kubectl apply --field-manager=argocd-controller -f ~/.local/state/guarded-upgrade/APP.saved.yaml`, adding
+     `--server-side --force-conflicts` for ArgoCD.
+4. **The Matter server** deploys itself. `guarded_upgrade.py verify matter-server VERSION` waits for the new version and for
+   every device that was connected before. A Thread device can take longer than the first try, so run it up to three times.
+   If one still isn't back, open a revert and report it, with the backup's path and the restore steps in
+   [`argocd/README.md`](../../../argocd/README.md#matter-server-migrated-from-docker-compose-2026-10-01). Don't restore data yourself.
 
 ## Then: the health check
 

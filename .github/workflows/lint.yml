@@ -61,6 +61,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 -m unittest discover -s scripts/proxmox-maintenance
 
+      # The script that syncs Cilium and ArgoCD unattended: when it rolls
+      # back, and what it refuses.
+      - name: Guarded upgrade tests
+        if: ${{ !cancelled() }}
+        run: python3 -m unittest discover -s .claude/skills/upgrade-checker
+
       # The same build docs.jakerobb.org runs (manifests/docs/), but --strict:
       # a broken link, a missing anchor, or a Markdown file left out of the
       # nav fails the PR instead of quietly shipping.
