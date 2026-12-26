@@ -280,6 +280,12 @@ ssh jakerobb@rpi5-1.lan 'kubectl version -o json | jq -r "[.clientVersion.gitVer
 above). Report a mismatch in section 2, pointing at the update steps in
 [`../rolling-node-change/SKILL.md`](../rolling-node-change/SKILL.md).
 
+CI's chart renders pin the Kubernetes version too, and nothing else bumps it. This should show the server version from
+the command above; report a mismatch the same way:
+```bash
+grep '^KUBE_VERSION' scripts/ci/render-manifests.py
+```
+
 ## Todo items
 
 Finally, review the future items: docs/todo/future/, one file per item, most of them listed in its README.md. Every item gets a real

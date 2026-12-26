@@ -46,7 +46,9 @@ any unexpected result instead of pressing on.
 nodes, not the machine-config files on disk, so afterwards bump `machine.kubelet.image` (and any other pinned version)
 in `~/talos/homelab/controlplane.yaml` (its kubelet and the three control-plane component images), `worker.yaml`,
 `worker-3.yaml` and `worker-studio-full.yaml`, keeping dated `.bak-` copies, and run
-`talosctl validate --config <file> --mode metal`.
+`talosctl validate --config <file> --mode metal`. In this repo, bump `KUBE_VERSION` in
+[`scripts/ci/render-manifests.py`](../../../scripts/ci/render-manifests.py) by PR, so CI keeps rendering charts for the
+version the cluster runs.
 
 **Kubernetes version, last step: update `kubectl` on the jump box.** It's a hand-installed binary in `/usr/local/bin`
 (no apt package), so nothing else keeps it current; it was three patches behind the cluster on 2026-12-16. Once
