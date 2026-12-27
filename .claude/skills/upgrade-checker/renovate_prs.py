@@ -25,6 +25,8 @@ import re
 import subprocess
 import sys
 import time
+import urllib.parse
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -37,6 +39,9 @@ MARKER = "<!-- renovate-hold: {} -->"
 
 # Generated files: their content follows from the manifest next to them.
 LOCK_FILES = ("package-lock.json", "go.mod", "go.sum", ".terraform.lock.hcl")
+
+# The `minimumReleaseAge` in every repo's renovate.json.
+MIN_AGE = timedelta(days=3)
 
 # homelab only. These need a way back saved first, which guarded_upgrade.py does (and it
 # syncs Cilium and ArgoCD, which don't sync by themselves).
@@ -149,6 +154,55 @@ def load(repo, number):
     return pr
 
 
+def npm_versions(lock_text):
+    """The (name, version) pairs a package-lock.json installs. Links and packages bundled inside another have no
+    release of their own."""
+    return {(p.get("name") or path.rsplit("node_modules/", 1)[-1], p["version"])
+            for path, p in json.loads(lock_text)["packages"].items()
+            if "node_modules/" in path and "version" in p and not p.get("link") and not p.get("inBundle")}
+
+
+def published(package):
+    """When this (name, version) was released on npm, or None if npm doesn't say."""
+    name, version = package
+    url = "https://registry.npmjs.org/" + urllib.parse.quote(name, safe="@")
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as response:
+                when = json.load(response).get("time", {}).get(version)
+            return when and datetime.fromisoformat(when.replace("Z", "+00:00"))
+        except (OSError, ValueError):
+            time.sleep(2 * attempt)
+    return None
+
+
+def too_new(old_lock, new_lock, now=None):
+    """The npm versions new_lock adds that are under MIN_AGE old, or whose age can't be found out."""
+    cutoff = (now or datetime.now(timezone.utc)) - MIN_AGE
+    added = sorted(npm_versions(new_lock) - npm_versions(old_lock))
+    return [f"{name}@{version}" for (name, version), when in zip(added, each(published, added))
+            if when is None or when > cutoff]
+
+
+def release_age_problems(repo, pr):
+    """Renovate gives npm the release-age cutoff, but drops it when a version we already have is
+    newer than that, so look at what actually ended up in the lock files. Security fixes don't wait."""
+    if pr["headRefName"].endswith("-vulnerability"):
+        return []
+    def lock(path, ref):
+        return gh("api", "-H", "Accept: application/vnd.github.raw+json",
+                  f"repos/{OWNER}/{repo}/contents/{path}?ref={ref}").stdout
+    pages = gh_json("api", "--paginate", "--slurp", f"repos/{OWNER}/{repo}/pulls/{pr['number']}/files?per_page=100")
+    problems = []
+    for f in (f for page in pages for f in page):
+        path = f["filename"]
+        if path.rsplit("/", 1)[-1] == "package-lock.json" and f["status"] == "modified":
+            new = too_new(lock(path, "main"), lock(path, pr["headRefOid"]))
+            if new:
+                problems.append(f"{path} has npm versions under {MIN_AGE.days} days old: {', '.join(new)}")
+    return problems
+
+
 def is_renovates(pr):
     # Renovate uses the owner's token, so the author alone proves nothing, and a
     # fork can name its branch anything. A branch in the repo itself can't be faked.
@@ -158,6 +212,7 @@ def is_renovates(pr):
 
 def evaluate(repo, pr):
     blockers, kind, key, guarded = read_diff(repo, pr["number"])
+    blockers += release_age_problems(repo, pr)
     labels = {x["name"] for x in pr["labels"]}
     if not is_renovates(pr):
         blockers.append("not a Renovate branch of this repo")

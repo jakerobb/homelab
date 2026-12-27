@@ -60,6 +60,10 @@ working-tree changes.
      it carries on from `diff` below.
    - Failing checks: find out why. If it's a flake (a registry or chart download timing out), re-run the failed job and
      carry on; if it's the update, hold it. Checks still running: come back to it at the end.
+   - `npm versions under 3 days old`, or a failing `release-age` check: the update brings in a version that's too new. For
+     a lock file, that's Renovate dropping its release-age cutoff because a package we already have is itself too new.
+     Leave the PR alone, without a hold, and give it one line in the report. If the versions are old enough by now and the
+     check is still red, re-run it.
    - Anything else (extra commits, more than versions changed, conflicts): hold it, and say which.
 
 3. **Review each one.** Read the change notes for every version between the old one and the new one: the PR body usually
