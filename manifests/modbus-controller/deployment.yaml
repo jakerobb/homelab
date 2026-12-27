@@ -46,7 +46,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: modbus-controller
-          image: docker.io/jakerobb/modbus-eth-controller:20261226192147@sha256:f07a02d527247ca14d29667e7e73e8a765e2f5859d64e6b85f111ff299187a0b
+          image: docker.io/jakerobb/modbus-eth-controller:20261227180746@sha256:ce396f9962d30e055315ba16bdec9d2f0916edba72dac4993fe0ada0d00fb846
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
