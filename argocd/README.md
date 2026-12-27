@@ -385,7 +385,11 @@ Renovate PRs like everything else) — see the
   - **No approval gate.** Renovate uses the owner's token, so its PRs are the owner's, and GitHub doesn't let anyone
     approve their own PR. Required approvals would also block the auto-merges and every hand-made PR.
   - **Release age.** `minimumReleaseAge` is 3 days in every repo, except for our own images and security fixes. For npm,
-    Renovate also passes the cutoff to npm, so lock file maintenance skips newer transitive packages.
+    Renovate also passes the cutoff to npm, so lock file maintenance skips newer transitive packages. But when a version
+    we already have is newer than the cutoff, Renovate drops it and takes the latest of everything (restock-radar#546,
+    2026-12-26). So `renovate_prs.py` checks the publish dates itself and refuses the merge, and a
+    `release-age` check in every repo (`.github/scripts/check-release-age.mjs`, the same file in each) stops the PRs that
+    Renovate merges on its own. That one covers `go.mod` too.
     `minimumReleaseAgeBehaviour` is `timestamp-optional`, because ghcr.io and some others publish no dates and their
     updates would never open (nor would lock file maintenance); the skill checks those dates itself.
   - **To stop it,** remove the "First: review and merge the Renovate PRs" section from the skill.
