@@ -42,7 +42,7 @@ spec:
           # The tag is a UTC timestamp (YYYYMMDDHHMMSS), one per publish. Pinned
           # by digest as well, because a tag can be pushed again: the digest is
           # what guarantees that every node runs exactly this image.
-          image: docker.io/jakerobb/restock-radar:20261228163550@sha256:29dabeaf34372496414479fa08f9fa0bb27f7cb3fe508c8969557fe1e2457527
+          image: docker.io/jakerobb/restock-radar:20261228192837@sha256:169784882e47c102a0d70be14157a1f5d9dfdd612859efe08c1ccde231278d6d
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
