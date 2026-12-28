@@ -16,3 +16,4 @@ clears, move it into the active backlog as regular actionable work.
 - [Remove restock-radar's `npm <12` Renovate constraint](remove-restock-radars-npm-12-renovate-constraint.md)
 - [Upstream fix for CronJob "object has been modified" log noise](upstream-fix-for-cronjob-object-has-been-modified-log-noise.md)
 - [Upstream fix for "The manifest file is empty" startup error](upstream-fix-for-metrics-allow-list-startup-error.md)
+- [Gateway API CRDs 1.6.2 -> 1.7, together with Cilium 1.21](gateway-api-1-7-with-cilium-1-21.md)
