@@ -5,14 +5,16 @@
 # and the MacBook Pro (x86_64) run identical logic. See ../../docs/studio-worker-and-ram-upgrade.md and
 # ../../docs/mbp-worker-qemu.md.
 #
-# Required (plist): VM_ARCH (aarch64 or x86_64), VM_MAC, VM_CPUS, VM_MEM_MB, BRIDGE_IF.
+# Required (plist): VM_ARCH (aarch64 or x86_64), VM_UUID, VM_MAC, VM_CPUS, VM_MEM_MB, BRIDGE_IF.
+# VM_UUID is the machine UUID the guest sees. Without one QEMU reports all zeros, which Talos 1.15's storage pool
+# controller rejects about once a minute. Any fixed, unique value will do; don't change it once set.
 # Optional: VM_DIR (default /Users/jakerobb/talos-vm), QEMU, VM_CPU, VM_NIC_OPTS (extra virtio-net-pci options), NET (a
 # full -netdev argument, for testing), CDROM (the ISO to attach), BRIDGE_IF2 + VM_MAC2 (a second bridged NIC, aarch64
 # only; see below).
 set -eu
 
 : "${VM_ARCH:?VM_ARCH is not set}" "${VM_MAC:?VM_MAC is not set}" "${VM_CPUS:?VM_CPUS is not set}"
-: "${VM_MEM_MB:?VM_MEM_MB is not set}" "${BRIDGE_IF:?BRIDGE_IF is not set}"
+: "${VM_MEM_MB:?VM_MEM_MB is not set}" "${BRIDGE_IF:?BRIDGE_IF is not set}" "${VM_UUID:?VM_UUID is not set}"
 VM_DIR="${VM_DIR:-/Users/jakerobb/talos-vm}"
 VM_NIC_OPTS="${VM_NIC_OPTS:+,$VM_NIC_OPTS}"
 case "$VM_ARCH" in
@@ -43,7 +45,7 @@ fi
 if [ "$VM_ARCH" = aarch64 ]; then
   [ -f "$VM_DIR/vars.fd" ] || dd if=/dev/zero of="$VM_DIR/vars.fd" bs=1m count=64 2>/dev/null
   set -- \
-    -machine virt,highmem=on -accel hvf -cpu "${VM_CPU:-host}" \
+    -machine virt,highmem=on -accel hvf -cpu "${VM_CPU:-host}" -uuid "$VM_UUID" \
     -no-reboot \
     -smp "$VM_CPUS" -m "$VM_MEM_MB" \
     -drive if=pflash,format=raw,file="$SHARE/edk2-aarch64-code.fd",readonly=on \
@@ -65,7 +67,7 @@ else
   # changing that machine config in the same step. The CPU model is UTM's too, for the same reason.
   [ -f "$VM_DIR/vars.fd" ] || cp "$SHARE/edk2-i386-vars.fd" "$VM_DIR/vars.fd"
   set -- \
-    -machine q35,vmport=off,i8042=off,hpet=off -accel hvf -cpu "${VM_CPU:-Skylake-Client}" \
+    -machine q35,vmport=off,i8042=off,hpet=off -accel hvf -cpu "${VM_CPU:-Skylake-Client}" -uuid "$VM_UUID" \
     -no-reboot -nodefaults \
     -smp "cpus=$VM_CPUS,sockets=1,cores=$VM_CPUS,threads=1" -m "$VM_MEM_MB" \
     -global PIIX4_PM.disable_s3=1 -global ICH9-LPC.disable_s3=1 \

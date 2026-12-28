@@ -21,11 +21,15 @@ install of a node (the Talos image, the maintenance-mode quirks).
   publishes. About 40 minutes. It was built on 2026-11-27; re-run it to move to a newer QEMU (bump the versions and
   sums in the script).
 - **Launcher.** [`../scripts/talos-vm-host/run-vm.sh`](../scripts/talos-vm-host/run-vm.sh) is shared with the Studio.
-  The host's plist sets `VM_ARCH`, `VM_MAC`, `VM_CPUS`, `VM_MEM_MB` and `BRIDGE_IF`
+  The host's plist sets `VM_ARCH`, `VM_UUID`, `VM_MAC`, `VM_CPUS`, `VM_MEM_MB` and `BRIDGE_IF`
   ([`../scripts/mbp-worker/`](../scripts/mbp-worker/)). For x86_64 it reproduces UTM's hardware, read from UTM's process
   arguments: q35, UEFI (OVMF), the CPU model `Skylake-Client`, the NIC at PCI slot 1 so Talos still names it `enp0s1`
   (which `worker-mbp.yaml`'s static IPv6 config uses), and the disk on the AHCI controller so it is still `/dev/sda`
   (its `install.disk`). Don't switch either to virtio without changing that machine config at the same time.
+- **Machine UUID.** `VM_UUID` in the plist is a fixed random UUID, one per VM. Without it QEMU gives the guest an
+  all-zero UUID, and since Talos 1.15 the node logs `invalid machine UUID` from `StoragePoolController` about once a
+  minute (seen 2026-12-28; harmless, since we don't use Talos storage pools). `run-vm.sh` won't start without it. For a new
+  VM, generate one with `uuidgen`. Check it with `talosctl -n <ip> get systeminformation -o yaml`.
 - **Files and paths.** `~/talos-vm/` holds `disk.qcow2`, `vars.fd` (UEFI variables, created on first start),
   `console.log` and the monitor socket, the same layout as the Studio, which is what `talos-vm-kick` looks for. The
   launcher is installed as `/usr/local/sbin/talos-worker-mbp-run` and the plist as

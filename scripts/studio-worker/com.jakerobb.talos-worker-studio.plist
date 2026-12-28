@@ -15,6 +15,8 @@
   <dict>
     <key>VM_ARCH</key>
     <string>aarch64</string>
+    <key>VM_UUID</key>
+    <string>3bbb4392-4ed8-4e69-befc-67043231eb48</string>
     <key>VM_MAC</key>
     <string>02:00:00:00:00:36</string>
     <key>VM_CPUS</key>
