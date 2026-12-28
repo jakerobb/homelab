@@ -53,7 +53,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: searxng
-          image: docker.io/searxng/searxng:2026.9.18-c0042add3@sha256:e0027a772aeeea55bf642256aae6fb3344ffa5f25ca665898c2ea821101334c4
+          image: docker.io/searxng/searxng:2026.12.25-f37dc91c1@sha256:9efabcf4302db415ea9fcd42450ac1e1d670356f07a879b45769f816bdd2fa60
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
