@@ -9,10 +9,10 @@
 # via Docker Hub), so a concrete tag is the closest thing to a "stable
 # version" this project publishes.
 #
-# secret_key/base_url/image_proxy are all set via env vars that
+# secret_key/base_url/image_proxy/contact_url are all set via env vars that
 # searx/settings_defaults.py reads directly (SEARXNG_SECRET, SEARXNG_BASE_URL,
-# SEARXNG_IMAGE_PROXY take precedence over settings.yml) — confirmed against
-# the searxng/searxng source. That means no settings.yml ConfigMap is needed
+# SEARXNG_IMAGE_PROXY, SEARXNG_CONTACT_URL take precedence over settings.yml)
+# — confirmed against the searxng/searxng source. That means no settings.yml ConfigMap is needed
 # at all: the container's entrypoint auto-generates a throwaway settings.yml
 # into /etc/searxng from its bundled template on every start (it doesn't
 # persist across restarts since that's a plain emptyDir below), and the env
@@ -68,6 +68,11 @@ spec:
             # hosts — matches the tool's own privacy-focused purpose.
             - name: SEARXNG_IMAGE_PROXY
               value: "true"
+            # The Wikipedia, Wikidata and OpenStreetMap engines refuse to load
+            # without this. It's sent to them in the User-Agent, so they can
+            # reach the operator.
+            - name: SEARXNG_CONTACT_URL
+              value: https://jakerobb.dev
             - name: SEARXNG_SECRET
               valueFrom:
                 secretKeyRef:
