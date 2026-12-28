@@ -35,7 +35,7 @@ spec:
         - name: jakerobb-dev-beta
           # Pinned by digest as well as tag, same as restock-radar's (the date
           # tag can move with a second publish).
-          image: docker.io/jakerobb/jakerobb-dev:20261227180738@sha256:0f22abc4139a87347bb151f7eeeec480109b35826eaaf717e06a5dc94feac612
+          image: docker.io/jakerobb/jakerobb-dev:20261228163559@sha256:74a2bf205c090fe0a133e7db3675902d039df24c28b10c2ec02667277ec1345d
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
