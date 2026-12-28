@@ -35,7 +35,7 @@ spec:
         - name: math-facts
           # Pinned by digest as well as tag, same as restock-radar's (the date
           # tag can move with a second publish).
-          image: docker.io/jakerobb/math-facts:20261227180735@sha256:3700b98ca308c29860db0bcbc28cdc66074cd851eee6b950a335c27b608c4655
+          image: docker.io/jakerobb/math-facts:20261228163605@sha256:cae4277340a2aabce5d71af8ce10cfd1f3d85aae3e7d036bcbcb52255fb4226e
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
