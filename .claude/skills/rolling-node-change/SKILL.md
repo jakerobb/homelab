@@ -70,7 +70,7 @@ multi-document configs. Wait for the node to report the new `kubeletVersion` and
 **Talos OS upgrade, first step: update `talosctl` on the jump box.** `talosctl` ships in the same GitHub release as
 Talos, with the same version tag, so match it to the target before upgrading any node. The jump box is arm64:
 ```bash
-V=v1.14.5   # the target Talos version
+V=v1.15.0   # the target Talos version
 cd "$(mktemp -d)" && B=https://github.com/siderolabs/talos/releases/download/$V \
   && curl -fsSLO $B/talosctl-linux-arm64 && curl -fsSLO $B/sha256sum.txt \
   && grep ' talosctl-linux-arm64$' sha256sum.txt | sha256sum -c - \
@@ -86,9 +86,13 @@ The first request for a new version of a schematic makes Image Factory build the
 hung once. Pre-warm both schematics with one `curl` each before draining anything.
 
 **Talos OS upgrade, workers.** Drain, then `talosctl -n <ip> upgrade --image factory.talos.dev/installer/<schematic>:<version>`.
-Use the node's own schematic (the standard one on worker-1/3 and worker-studio, the `tsc=reliable` one on worker-mbp). `upgrade-node.sh` applies `--wait --timeout 15m`; the upgrade also uncordons the node when it is Ready. Afterwards patch
+Use the node's own schematic (the standard one on worker-1/3 and worker-studio, the `tsc=reliable` one on worker-mbp). `upgrade-node.sh` applies `--wait --timeout 15m`, then uncordons the node. (`talosctl` 1.15 prints `node uncordoned`, but leaves a node you cordoned yourself cordoned, so uncordon by hand if you don't use the script.) Afterwards patch
 `.machine.install.image` to the same value (no reboot). Retry the patch if it gets "connection refused": `talosd` can still be restarting just after the wait returns, and the failure is easy to miss, so re-read `get machineconfig` to confirm. A
 "server version is older than client version" warning on not-yet-upgraded nodes is expected after the `talosctl` update.
+
+**Talos OS upgrade, order.** Take `talos-worker-3` first, before the control planes: it's the same Pi 5 hardware, so it
+shows whether a new fork build boots without costing an etcd member. (Its ESP preflight always fails, so it can't use
+`upgrade-node.sh`; see [`../../../talos/README.md`](../../../talos/README.md#additional-worker-talos-worker-3-added-2026-10-06).)
 
 **Talos OS upgrade, Pi control planes.** Never use the fork's plain tag: the combined-image recipe and U-Boot patch in
 [`../../../talos/README.md`](../../../talos/README.md#full-sequence-per-node) is required until upstream carries the fix. Do not

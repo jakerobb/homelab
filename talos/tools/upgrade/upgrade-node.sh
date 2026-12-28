@@ -4,7 +4,8 @@
 #   e.g. upgrade-node.sh talos-worker-studio 192.168.102.36 factory.talos.dev/installer/<schematic>:v1.14.7 v1.14.7 -- --reboot-mode powercycle
 #
 # Steps: ESP size preflight, drain, upgrade, then wait until the node reports the target version, has a fresh boot and
-# is Ready. Prints ALLDONE only if all of that is true; any failure prints a line ending in FAILED and exits non-zero.
+# is Ready, and uncordon it (unless --no-drain). Prints ALLDONE only if all of that is true; any failure prints a line
+# ending in FAILED and exits non-zero.
 # Run nodes one at a time and stop on the first non-zero exit. Never loop over nodes ignoring failures.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -37,5 +38,9 @@ done
 [ -n "$UP" ] && [ -n "$BEFORE" ] && [ "$UP" -lt "$BEFORE" ] || fail "VERIFY no fresh boot (uptime ${UP:-?}s, before ${BEFORE:-?}s)"
 [ "$READY" = True ]     || fail "VERIFY node not Ready"
 talosctl -n "$IP" get extensions | grep -E "iscsi|util-linux" || fail "VERIFY storage extensions missing"
+if [ "$DRAIN" = yes ]; then
+  # talosctl 1.15 leaves a node cordoned if we cordoned it, even though it prints "node uncordoned".
+  kubectl uncordon "$NAME" || fail "UNCORDON"
+fi
 kubectl get node "$NAME" --no-headers
 echo ALLDONE
