@@ -162,12 +162,13 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 5
           resources:
-            # ~505MiB steady state on rpi5-1 at migration.
+            # Peaked at 850-1,000MiB a day in December 2026, and was OOM-killed
+            # at the old 1Gi limit on 2026-12-28.
             requests:
               cpu: 100m
-              memory: 640Mi
+              memory: 896Mi
             limits:
-              memory: 1Gi
+              memory: 1536Mi
           volumeMounts:
             - mountPath: /app/data
               name: data
