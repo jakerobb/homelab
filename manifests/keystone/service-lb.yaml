@@ -1,0 +1,32 @@
+# The address Protect uses for Keystone: 8080 (adoption/management) and 5432 (PostgreSQL, for Find
+# Anything). Protect hardcodes both ports and expects them on one IP, the same one Keystone
+# advertises (device.advertise_ip in configmap.yaml). The dashboard isn't here on purpose: it has no
+# login of its own, so it's only reachable through the Gateway (service.yaml).
+#
+# The IP is pinned because Protect stores it at adoption. .131-.133 are free too, but other
+# manifests' comments name them for bringing back old VIPs.
+#
+# externalTrafficPolicy: Local keeps the UNVR's real source address. Keystone (controller.host and
+# trusted_peers) and PostgreSQL (pg_hba.conf) accept only that address, and the default, Cluster,
+# would replace it with a node's whenever the node announcing the IP isn't the pod's. Local needs
+# Cilium 1.20.2 or later with L2 announcements: from then on only a node running the pod announces the
+# IP (cilium/cilium#46399). Cilium's docs still say the two don't work together (cilium/cilium#49666).
+apiVersion: v1
+kind: Service
+metadata:
+  name: keystone-lb
+  namespace: keystone
+  annotations:
+    lbipam.cilium.io/ips: 192.168.102.134
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: keystone
+  ports:
+    - name: mgmt
+      port: 8080
+      targetPort: mgmt
+    - name: postgres
+      port: 5432
+      targetPort: 5432

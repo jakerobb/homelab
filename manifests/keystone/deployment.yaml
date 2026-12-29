@@ -2,19 +2,13 @@
 # file. This is that file adapted: its two services become one pod, since both are
 # `network_mode: host` and Keystone reaches PostgreSQL at 127.0.0.1:5432.
 #
-# Keystone is a virtual UniFi Protect "AI Key". Protect finds it with Ubiquiti's UDP 10001
-# discovery, a broadcast that only works on Protect's own L2 network, then connects to it
-# on fixed ports at one IP: 8080 (adoption/management HTTPS) and 5432 (PostgreSQL +
-# pgvector over TLS, for Find Anything). Keystone in turn dials Protect on 7442-7444.
-#
-# So the pod has a second interface on the Security VLAN, the UNVR's network, at
-# 192.168.39.4 (Multus; networkattachment.yaml). Its default network stays the pod
-# network, for the Gateway, DNS, Ollama and model downloads (networkpolicy.yaml). The first
-# version used hostNetwork on the Server VLAN, and adoption failed: discovery couldn't
-# cross VLANs (see argocd/README.md's keystone section).
-#
-# Pinned to talos-worker-studio: it's the only node with the Security VLAN bridge (br-sec)
-# and Multus, and the vision model runs on the Studio host (configmap.yaml).
+# Keystone is a virtual UniFi Protect "AI Key". Protect (on the UNVR, Security VLAN) connects
+# to it on fixed ports at one IP: 8080 (adoption/management HTTPS) and 5432 (PostgreSQL +
+# pgvector over TLS, for Find Anything). That IP is a LoadBalancer Service on the Server VLAN
+# (service-lb.yaml), so the pod can run on any worker. Keystone in turn dials Protect on
+# 7442-7444. Protect normally finds an AI Key with a UDP 10001 broadcast, which doesn't cross
+# VLANs; `keystone announce` tells it the address instead, once per adoption (see
+# argocd/README.md's keystone section).
 #
 # PostgreSQL is a native sidecar (an init container with restartPolicy: Always) so Keystone
 # starts only once its startupProbe passes, like Compose's `depends_on: service_healthy`.
@@ -30,7 +24,7 @@ spec:
   # plus 2 minutes for initdb and the image pulls.
   progressDeadlineSeconds: 720
   strategy:
-    # Not RollingUpdate: ReadWriteOnce volumes, host ports, and Protect expects one device.
+    # Not RollingUpdate: ReadWriteOnce volumes, and Protect expects one device.
     type: Recreate
   selector:
     matchLabels:
@@ -40,15 +34,36 @@ spec:
       labels:
         app.kubernetes.io/name: keystone
       annotations:
-        # The Security VLAN attachment (networkattachment.yaml), as net1.
-        k8s.v1.cni.cncf.io/networks: security-vlan
         # The postgres sidecar starts as root and drops to the postgres user itself (the
         # official image's entrypoint), like scrypted and homeassistant.
         radarhq.io/ignore-checks: runAsRoot
     spec:
       automountServiceAccountToken: false
-      nodeSelector:
-        kubernetes.io/hostname: talos-worker-studio
+      affinity:
+        nodeAffinity:
+          # The Studio when it's available: faces, plates, speech-to-text and embeddings run on
+          # the pod's CPU, and it has the most to spare. Otherwise worker-1, and any other worker
+          # as a last resort. The scheduler only looks at this when it places the pod, so the
+          # descheduler moves Keystone back (argocd/apps/descheduler/application.yaml).
+          #
+          # The Studio is arm64 and worker-1 is amd64, so the PostgreSQL data directory changes
+          # architecture with the pod. PostgreSQL doesn't promise that works, but the format is
+          # the same on both. The known exception before PostgreSQL 18 is a pg_trgm index, which
+          # sorts non-ASCII text differently on each. Protect installs that extension but had no
+          # such index as of 2026-12-29.
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [talos-worker-studio]
+            - weight: 10
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [talos-worker-1]
       terminationGracePeriodSeconds: 60
       initContainers:
         # The image runs as uid 10001 and expects to own /state (upstream's setup script
@@ -78,7 +93,7 @@ spec:
         # pgvector/pgvector:pg16 plus Keystone's first-initdb scripts: create the
         # `unifi-protect` role and database, generate a self-signed TLS cert, and write a
         # pg_hba.conf that allows `postgres` only from localhost and `unifi-protect` only
-        # from KEYSTONE_CONTROLLER_IP over TLS. Protect reaches it at 192.168.39.4:5432.
+        # from KEYSTONE_CONTROLLER_IP over TLS. Protect reaches it at 192.168.102.134:5432.
         - name: postgres
           image: ghcr.io/seearms/keystone-postgres:0.1.15@sha256:ecf5cf99e6edfcc8f1369805cd62841844649bd931ab929f4d88b50123fd7974
           restartPolicy: Always
