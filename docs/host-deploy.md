@@ -5,7 +5,7 @@ Every 5 minutes a launchd job fast-forwards a dedicated clone of this repo to `o
 owns itself, and **alerts through ntfy when a root-owned install is out of date**, naming the installer to run. It never
 has root, so it can't install those itself; the alert is the "something needs installing" signal.
 
-Today it runs on the Mac Studio. The MacBook Pro is next (see [MacBook Pro host: finish the move to QEMU](todo/ready/macbook-pro-host-finish-the-move-to-qemu.md)). Nothing in the
+It runs on the Mac Studio and the MacBook Pro. Nothing in the
 script or the launchd job is host-specific: the only per-host part is a manifest.
 
 ## What each run does
@@ -13,7 +13,7 @@ script or the launchd job is host-specific: the only per-host part is a manifest
 1. **Fast-forwards the deploy clone** (`~/.local/share/host-deploy/homelab`). If it has uncommitted changes, is on another
    branch or has diverged, the run stops and alerts rather than guess.
 2. **Reads this host's manifest**, `scripts/host-deploy/manifests/<LocalHostName, lowercased>.json` (`scutil --get
-   LocalHostName`; the Studio is `m5ultramacstudio`).
+   LocalHostName`; the Studio is `m5ultramacstudio`, the MacBook Pro `jakerobb-mbp`).
 3. **Writes the manifest's `files`**: destinations the host user owns, such as scripts and config in the home directory. A
    file edited outside the repo since the last write is flagged as drift, not overwritten. The first set is empty.
 4. **Checks the manifest's `installs`**: root-owned destinations (`/usr/local/sbin`, `/Library/LaunchDaemons`). A missing

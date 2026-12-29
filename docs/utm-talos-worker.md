@@ -1,8 +1,8 @@
 # Talos worker in a UTM VM on a Mac
 
 > **Superseded for running the VM.** Both Macs now run their worker under QEMU as a LaunchDaemon
-> ([Studio](studio-worker-and-ram-upgrade.md#phase-2-studio-is-ready-no-outage), and the MBP after its
-> [cutover](mbp-worker-qemu.md)). This page stays as the record of the UTM setup and for the Talos install quirks.
+> ([Studio](studio-worker-and-ram-upgrade.md#phase-2-studio-is-ready-no-outage),
+> [MBP](mbp-worker-qemu.md)). This page stays as the record of the UTM setup and for the Talos install quirks.
 
 Manual runbook for joining a physical Mac to the Talos cluster as a worker,
 running Talos in a [UTM](https://mac.getutm.app/) VM — used first for
@@ -20,8 +20,8 @@ any other new node.
 
 **Remote access to the Mac host:** once set up, the Mac can be reached over
 SSH (Remote Login enabled, key auth) — for `talos-worker-mbp`'s host, that's
-`ssh jakerobb@192.168.102.9`. Handy for checking host disk space and UTM state
-without VNC. Don't route the Mac's own SSH client through the 1Password SSH
+`ssh jakerobb@192.168.102.9`. Handy for checking host disk space without
+VNC. Don't route the Mac's own SSH client through the 1Password SSH
 agent: it needs an interactive unlock, so `git pull` and friends hang when run
 over an SSH session.
 

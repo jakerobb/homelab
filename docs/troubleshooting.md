@@ -28,14 +28,17 @@ below leave pods Running while they quietly fail.
 
 This worker is a VM on the 2018 MacBook Pro, so check the Mac first:
 
-- **The Mac's disk filled up.** QEMU pauses the VM, and UTM shows a
-  disk-full dialog. Free space on the Mac (`ssh jakerobb@192.168.102.9`,
-  then `df -h`), and resume the VM in UTM. The `MacHostDiskSpaceLow` alert
-  warns below 40 GiB free.
-- **It rebooted into the Talos installer.** If the install ISO is still
-  attached as a CD drive and comes first in the boot order, the VM boots the
-  installer, which halts because Talos is already installed. Remove the CD
-  drive in UTM and boot again.
+- **The Mac's disk filled up.** QEMU pauses the VM until it's told to
+  carry on. Free space on the Mac (`ssh jakerobb@192.168.102.9`, then
+  `df -h`), then resume the VM there with
+  `echo cont | sudo nc -U ~/talos-vm/monitor.sock` (not yet needed since the
+  move from UTM to QEMU, so untested). The `MacHostDiskSpaceLow` alert warns
+  below 40 GiB free.
+- **The VM is hung.** Restart it with `talos-vm-kick`. See
+  [Restarting a wedged VM](studio-worker-and-ram-upgrade.md#restarting-a-wedged-vm).
+- **The Mac restarted.** It waits at the FileVault screen until someone
+  unlocks it at its keyboard. See
+  [FileVault unlock watchdog](unlock-watchdog.md#the-macbook-pro-alert-only).
 - **Images fail with `exec format error` afterwards.** A disk-full pause can
   corrupt containerd's image store. Wipe the node's EPHEMERAL partition. See
   [Recovering from a corrupted image store](utm-talos-worker.md#recovering-from-a-corrupted-image-store).

@@ -12,7 +12,7 @@ window. Rough steps:
 - Add an IPv6 pod CIDR and service CIDR (from the `fd3d:b17d:9f8e::/48` ULA space) to the control-plane config, and
   enable IPv6 in Cilium (`talos/cilium/values.yaml`). Cilium's pod CIDR allocation has to match the Talos
   `podSubnets`, same as for IPv4.
-- Give every node a stable IPv6 address (SLAAC or a reservation), including the MBP's UTM VM.
+- Give every node a stable IPv6 address (SLAAC or a reservation), including the MBP's VM.
 - Add an IPv6 block to the `homelab-pool` LB pool, and set `ipFamilyPolicy: PreferDualStack` on the Gateway's and the
   Unbound Service, with a pinned IPv6 address for Unbound.
 - **Check first:** whether Cilium's L2 announcements answer IPv6 neighbor discovery (NDP) on the version we run. If
