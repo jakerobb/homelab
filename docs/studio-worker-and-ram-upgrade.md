@@ -154,7 +154,8 @@ Nothing here needs the Mac.
 Done 2026-11-06. The VM runs under **QEMU with Hypervisor.framework (HVF) as a root LaunchDaemon**, not under UTM.
 The reason is FileVault: after a remote unlock the Mac sits at the login window with no GUI session, so LaunchDaemons
 start but a GUI app like UTM does not. The host's files are in [`../scripts/studio-worker/`](../scripts/studio-worker/):
-`com.jakerobb.talos-worker-studio.plist` (which carries the VM's settings) and `install.sh`. The QEMU command line is
+`com.jakerobb.talos-worker-studio.plist` (which carries the VM's settings, including its
+[machine UUID](mbp-worker-qemu.md#pieces)) and `install.sh`. The QEMU command line is
 the shared launcher [`../scripts/talos-vm-host/run-vm.sh`](../scripts/talos-vm-host/run-vm.sh), which the MacBook Pro
 uses too ([`mbp-worker-qemu.md`](mbp-worker-qemu.md)); the generic UTM recipe ([`utm-talos-worker.md`](utm-talos-worker.md))
 is the history for the MBP.
