@@ -163,6 +163,7 @@ simple spring-clips. The back can be removed as well, but this requires a #2 Phi
     - Office AP (UniFi U7 Pro XGS) - mounted to the underside of the desk.
     - **Mac Studio** (M5 Ultra, 96GB, 2TB) - on the desk, 10GbE, Server VLAN (`192.168.102.22`). An interactive
       workstation that also runs the `talos-worker-studio` VM (see "Servers" above).
+        - GL.iNet Comet Q (KVM-over-IP, `192.168.55.9`) - the Mac Studio's console, at `studio.jakerobb.org`.
     - Living Room AP (UniFi U7 Pro XGS) - mounted on the left inside of the built-in cupboard under the TV.
     - HP Color LaserJet Pro M454dw
     - Living Room AV switch (UniFi USW-Flex) -- in the Living Room AV cupboard below the TV.

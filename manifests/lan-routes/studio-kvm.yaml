@@ -1,0 +1,70 @@
+# GL.iNet Comet Q KVM attached to the Mac Studio (Cloud IoT VLAN,
+# 192.168.55.9). This is the Studio's console, not the Studio itself, which is
+# studio.lan (192.168.102.22).
+# Deliberately NOT gated by Authelia: the app has its own login.
+#
+# HTTPS to the backend with an uploaded certificate, for the same reasons as
+# the Comet X (see kvm.yaml). The KVM serves a certificate for
+# studio.jakerobb.org signed by a private CA (studio-kvm-backend-ca.yaml),
+# uploaded through its UI. Valid until 2036.
+apiVersion: v1
+kind: Service
+metadata:
+  name: studio-kvm
+  namespace: lan-routes
+spec:
+  ports:
+    - name: https
+      port: 443
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: studio-kvm
+  namespace: lan-routes
+  labels:
+    kubernetes.io/service-name: studio-kvm
+    endpointslice.kubernetes.io/managed-by: argocd
+addressType: IPv4
+ports:
+  - name: https
+    port: 443
+    protocol: TCP
+endpoints:
+  - addresses:
+      - 192.168.55.9
+    conditions:
+      ready: true
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: studio-kvm
+  namespace: lan-routes
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: studio-kvm
+  validation:
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: studio-kvm-backend-ca
+    hostname: studio.jakerobb.org
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: studio-kvm
+  namespace: lan-routes
+spec:
+  parentRefs:
+    - name: homelab-gateway
+      namespace: gateway-system
+  hostnames:
+    - studio.jakerobb.org
+  rules:
+    - backendRefs:
+        - name: studio-kvm
+          port: 443

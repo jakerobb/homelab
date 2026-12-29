@@ -235,7 +235,7 @@ spec:
                 policy: 'bypass'
               # manifests/lan-routes/ (Compose apps and LAN devices). The
               # ones with their own login (homeassistant, scrypted, gateway,
-              # kvm) skip forward-auth and need no rule.
+              # kvm, studio) skip forward-auth and need no rule.
               - domain:
                   - 'zigbee.jakerobb.org'
                   - 'zwave.jakerobb.org'

@@ -1,0 +1,32 @@
+# Public certificate of the private CA that signed the Studio KVM's own HTTPS
+# certificate (studio-kvm.yaml's BackendTLSPolicy verifies against it). Public,
+# so safe to commit. The CA's private key was deleted right after signing; to
+# replace the KVM's certificate, make a new CA and replace this. See
+# argocd/README.md's LAN routes section.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: studio-kvm-backend-ca
+  namespace: lan-routes
+data:
+  ca.crt: |
+    -----BEGIN CERTIFICATE-----
+    MIIDRDCCAiygAwIBAgIUDxqebxANLHzJi5/+yuTyVwSJlBEwDQYJKoZIhvcNAQEL
+    BQAwOjEQMA4GA1UECgwHaG9tZWxhYjEmMCQGA1UEAwwdaG9tZWxhYiBTdHVkaW8g
+    S1ZNIGJhY2tlbmQgQ0EwHhcNMjYxMjI5MTU0NDU1WhcNMzYxMjI2MTU0NDU1WjA6
+    MRAwDgYDVQQKDAdob21lbGFiMSYwJAYDVQQDDB1ob21lbGFiIFN0dWRpbyBLVk0g
+    YmFja2VuZCBDQTCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBANcGzBEm
+    70+VJU1Y6IfDxXkzfERFeDGyfruz/vPpFCE4U+Qzjw2066zRBQvL3V+k3R55L/Z9
+    nAORjpjQQNDZ6lFW/jknMRNJmpZM1Aa1IWJH5I4HZ1D/Yj0GjBmxNYCLPSFF0b2q
+    mceByc4Enqpr4wPW2o8dmFnFc0N1elML2AA7GWLwORnlbGY1+suAOcSjC9wj34CN
+    HkBqyYcZgwd2NAoQ3YEvJ5XTiI0PTWDPwKug7UQ/T8osjh/X2Nv0I9uJ+/r9/o1c
+    qLMRy9k0knbVTzSPaBi0Q1bHFwr2VgqxCPpwpSIhYDRh0XB7d97Vk5Jz+YTJaSIv
+    bATRp4i2cWA/2AcCAwEAAaNCMEAwHQYDVR0OBBYEFIiSS3wF0ou33NqYPlR/NWtK
+    QYCPMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMA0GCSqGSIb3DQEB
+    CwUAA4IBAQBJE2FLgsQjZ24xgxrg8VaQxVDgsX5iC7p0Vv0jdGnLg9Y2l20iQ6Ob
+    SEAH1h83VZN7kvZISuxt6uDAbBvaNipU95nsXuUlUy4AEereMX9C6IvXFqyC4Lf2
+    f+GoZadCQuaTTkFXRhkEDebzMQ1J+MLTZD0X9RWO2tDyKNnMVCXAoLVPhczbv6Ke
+    e97U2KNbgTetVKhjgCp8c8It4DmCMnt8Rbxau9W2uCbeAhF6dlqRW4bIqpu/J039
+    F2zwPOKhI8diFMexuNpmqIVFu+2G03lTIbvKkcge/PWLgK9qH69zcSnx+akmn+v8
+    k1myqNqHHtAHUgvgOzvA7ZQzoPhDfo2I
+    -----END CERTIFICATE-----
