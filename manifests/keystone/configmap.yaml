@@ -26,13 +26,10 @@ data:
     device:
       hostname: keystone
       mgmt_port: 8080
-      # The Security VLAN address (networkattachment.yaml). Set explicitly: Keystone
-      # advertises it to Protect, answers discovery and joins the discovery multicast group
-      # on it, and the pod has two interfaces.
-      advertise_ip: 192.168.39.4
-      # UDP 10001 discovery, which is how Protect finds an AI Key to adopt. It works because
-      # the pod is on the UNVR's own L2 network through net1.
-      discovery_enabled: true
+      # The LoadBalancer address (service-lb.yaml), which is what Protect connects to. Without
+      # this, Keystone would advertise its pod IP. Protect stores the address when it adopts, so
+      # changing it probably means adopting again.
+      advertise_ip: 192.168.102.134
       # The adoption password is the factory ubnt/ubnt until Protect adopts Keystone and
       # rotates it; after that factory credentials are rejected.
 
@@ -51,17 +48,16 @@ data:
     embeddings:
       enabled: true
       backend: clip
-      # fp32: the Studio worker has plenty of RAM, and int8 loses ranking fidelity on x86
-      # (not a concern on arm64, but fp32 is the upstream default).
+      # fp32, the upstream default: int8 loses ranking fidelity on x86, and the pod can run on
+      # an amd64 worker. The Studio and worker-1 both have the RAM for it.
       quantization: fp32
       lazy_text_model: true
       threads: 4
 
     web:
       enabled: true
-      # 0.0.0.0 so the Gateway can reach it on the pod IP. The Security VLAN can reach it
-      # too, at 192.168.39.4:8088, without auth (Multus traffic bypasses Cilium policy);
-      # the keystone.jakerobb.org route is behind Authelia.
+      # 0.0.0.0 so the Gateway can reach it on the pod IP. The dashboard has no login of its
+      # own; the keystone.jakerobb.org route is behind Authelia.
       bind_host: 0.0.0.0
       port: 8088
 

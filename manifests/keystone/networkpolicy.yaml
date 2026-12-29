@@ -1,8 +1,9 @@
-# Keystone: serves its dashboard to the Gateway, and reaches DNS, Ollama on the Mac Studio host, and Hugging Face
-# (model downloads, on first start and when a lazy model is first enabled).
+# Keystone: serves its dashboard to the Gateway, talks to Protect on the UNVR in both directions, and reaches DNS,
+# Ollama on the Mac Studio host, and Hugging Face (model downloads, on first start and when a lazy model is first
+# enabled).
 #
-# This covers only the pod network (eth0). Keystone's Protect traffic (discovery, 8080, 5432, and its own connections
-# to 7442-7444) is on net1, the Security VLAN attachment (networkattachment.yaml), which bypasses Cilium.
+# The UNVR is on the Security VLAN, so its traffic also crosses the UniFi gateway, which needs matching firewall rules
+# (argocd/README.md's keystone section).
 #
 # Default-deny both directions, then only the flows below. Gateway traffic
 # (Authelia forward-auth and the proxied request) arrives as Cilium's `ingress`
@@ -38,6 +39,17 @@ spec:
         - ports:
             - port: '8088'
               protocol: TCP
+    # Protect, through the LoadBalancer Service (service-lb.yaml), which keeps its real source address. The UNVR has
+    # two, and Protect may use either.
+    - fromCIDR:
+        - 192.168.39.2/32
+        - 192.168.39.3/32
+      toPorts:
+        - ports:
+            - port: '8080'
+              protocol: TCP
+            - port: '5432'
+              protocol: TCP
   egress:
     - toEndpoints:
         - matchLabels:
@@ -49,6 +61,18 @@ spec:
               protocol: UDP
             - port: '53'
               protocol: TCP
+    # Protect: control, search and media connections. The UDP range is for `keystone announce`, which adoption needs:
+    # Protect's discovery port is a random one that changes whenever Protect restarts.
+    - toCIDR:
+        - 192.168.39.3/32
+      toPorts:
+        - ports:
+            - port: '7442'
+              endPort: 7444
+              protocol: TCP
+            - port: '1024'
+              endPort: 65535
+              protocol: UDP
     # Ollama on the Mac Studio host (manifests/keystone/configmap.yaml, vision.base_url).
     - toCIDR:
         - 192.168.102.22/32

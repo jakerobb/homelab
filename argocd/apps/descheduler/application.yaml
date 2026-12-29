@@ -9,7 +9,8 @@
 #   and PVC-backed (ClickHouse, ZooKeeper, Prometheus, Authelia, ntfy), so an
 #   eviction is a brief outage while the iSCSI volume re-attaches elsewhere —
 #   fine at 3:30am, not mid-day.
-# - LowNodeUtilization only (+ RemoveDuplicates), on *actual* usage from
+# - LowNodeUtilization (+ RemoveDuplicates, and RemovePodsViolatingNodeAffinity
+#   for Keystone only), on *actual* usage from
 #   metrics-server. LNU's default is request-based, the same math the
 #   scheduler itself uses — and requests here badly understated real usage
 #   (corrected 2026-09-24, see docs/todo/done/audit-app-memory-requests-against-real-usage.md
@@ -92,6 +93,20 @@ spec:
                       # System-critical and DaemonSet pods stay protected.
                       defaultDisabled:
                         - PodsWithLocalStorage
+                # Moves Keystone back to the Studio after maintenance there:
+                # it evicts a pod when a Ready node scores higher on the
+                # pod's own preferred node affinity. Limited to Keystone so
+                # it doesn't start restarting other apps that have a
+                # preference (NetworkOptimizer). A cordoned Studio still
+                # counts as the better node, so if it's cordoned but Ready at
+                # 03:30, Keystone restarts once for nothing.
+                - name: RemovePodsViolatingNodeAffinity
+                  args:
+                    nodeAffinityType:
+                      - preferredDuringSchedulingIgnoredDuringExecution
+                    namespaces:
+                      include:
+                        - keystone
                 - name: RemoveDuplicates
                 - name: LowNodeUtilization
                   args:
@@ -120,6 +135,9 @@ spec:
                     metricsUtilization:
                       source: KubernetesMetrics
               plugins:
+                deschedule:
+                  enabled:
+                    - RemovePodsViolatingNodeAffinity
                 balance:
                   enabled:
                     - RemoveDuplicates
