@@ -127,6 +127,9 @@ pages:
                   - title: SearXNG
                     url: https://search.jakerobb.org
                     icon: di:searxng
+                  - title: Studio KVM
+                    url: https://studio.jakerobb.org
+                    icon: di:glinet
               - title: Services
                 links:
                   - title: Authelia

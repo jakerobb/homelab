@@ -55,6 +55,7 @@ spec:
           - https://scrypted.jakerobb.org/
           - https://search.jakerobb.org/
           - https://signoz.jakerobb.org/
+          - https://studio.jakerobb.org/
           - https://zigbee.jakerobb.org/
           - https://zwave.jakerobb.org/
 ---

@@ -3413,6 +3413,13 @@ through `homelab-gateway` like everything else. Deployed as
   private key was deleted after signing. The KVM's certificate and key are in
   1Password. To replace the certificate, make a new CA, sign a new
   certificate, upload it, and replace the ConfigMap.
+- **The Mac Studio's KVM (added 2026-12-29)** is a second GL.iNet, a Comet Q
+  at `192.168.55.9`, and works the same way: `studio.jakerobb.org`, its own
+  private CA ([`studio-kvm-backend-ca.yaml`](../manifests/lan-routes/studio-kvm-backend-ca.yaml)),
+  and a certificate valid until 2036. The upload is in its settings under TLS
+  Certificate > Custom Certificate, which takes the server certificate followed
+  by the CA's, and the key. `studio.jakerobb.org` is the KVM; the Mac itself is
+  `studio.lan`.
 - **Proxmox and TrueNAS (added 2026-12-05).** `proxmox.jakerobb.org` goes to
   pveproxy over HTTPS on `:8006`. Its node certificate is signed by the host's
   own cluster CA and names `proxmox.lan`, so the BackendTLSPolicy trusts that
@@ -3424,7 +3431,7 @@ through `homelab-gateway` like everything else. Deployed as
   redirects `/` to an absolute `http://` URL, so the route sends `/` to `/ui/`
   itself. Both hosts are on the Server VLAN with the cluster nodes, so no
   firewall rule was needed.
-- **Auth.** Home Assistant, Scrypted, the UniFi gateway, the KVM, Proxmox and
+- **Auth.** Home Assistant, Scrypted, the UniFi gateway, the KVMs, Proxmox and
   TrueNAS keep their own logins and skip forward-auth. Home Assistant has to, since its phone
   app can't do an Authelia login. Everything else gets the `ExternalAuth`
   filter. Grafana's and VictoriaLogs' routes were here too until 2026-10-01,
@@ -3433,10 +3440,12 @@ through `homelab-gateway` like everything else. Deployed as
 - **IoT VLAN firewall.** `rack-led` and `modbus-relay` are on the IoT VLAN
   (`192.168.62.0/24`); `kvm` moved to Cloud IoT (`192.168.55.0/24`, at
   `192.168.55.8`) on 2026-11-09 so it can fetch firmware updates, and needs
-  the same allow rule there. UniFi's firewall allowed rpi5-1 in but not the
-  cluster nodes: a test pod on every node (2026-09-29) timed out on all three,
-  while rpi5-1 reached them. Envoy's upstream connections leave through the
-  node's IP (masquerade), so the UniFi rule has to allow the node IPs
+  the same allow rule there. `studio-kvm` is on Cloud IoT too, and all seven
+  nodes could already reach it on 2026-12-29. For the IoT VLAN, UniFi's
+  firewall allowed rpi5-1 in but not the cluster nodes: a test pod on every
+  node (2026-09-29) timed out on all three, while rpi5-1 reached them.
+  Envoy's upstream connections leave through the node's IP (masquerade), so the
+  UniFi rule has to allow the node IPs
   (`.11`–`.13`, `.31`, `.32`, `.34`), not just rpi5-1.
 - **DNS cutover.** Cloudflare had a wildcard `*.jakerobb.org` → `caddy.lan`
   CNAME, plus explicit `caddy.lan` CNAMEs for `gateway`, `homeassistant`,

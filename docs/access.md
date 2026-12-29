@@ -59,7 +59,7 @@ kubectl exec -n authelia authelia-0 -- cat /config/notification.txt
 
 The Compose apps on rpi5-1 (Home Assistant, Zigbee2MQTT, Z-Wave JS and
 others) and some LAN devices go through the same Gateway. Home Assistant,
-Scrypted, the UniFi gateway and the KVM use their own logins; the rest are
+Scrypted, the UniFi gateway and the KVMs use their own logins; the rest are
 behind Authelia. The hostnames are the files in `manifests/lan-routes/`; see
 [LAN routes](../argocd/README.md#lan-routes-replacing-caddy-added-2026-09-29).
 
@@ -76,6 +76,7 @@ behind Authelia. The hostnames are the files in `manifests/lan-routes/`; see
 | HexOS / TrueNAS | <https://local.hexos.com/dash>; for local management use the dashboard's **Switch to Local** link (`https://<hash>.local.hexos.com:<port>`; the name resolves to the NAS's LAN IP, so `local.hexos.com` must stay in Unbound's `private-domain` allowlist). The TrueNAS UI is at <https://truenas.jakerobb.org> (or `http://truenas.lan` directly). The API and shares are at `truenas.lan`. Claude Code's scoped SSH access: [TrueNAS ops access](truenas-ops-access.md) |
 | MacBook Pro worker host | `ssh jakerobb@192.168.102.9`. The Talos VM runs under QEMU on that Mac, started at boot ([details](mbp-worker-qemu.md)) |
 | KVM (GL.iNet Comet X) | `kvm.jakerobb.org` or `kvm.lan`. Console for rpi5-1, the MS-A2 and the MacBook Pro |
+| Studio KVM (GL.iNet Comet Q) | <https://studio.jakerobb.org>, or `https://192.168.55.9` directly when the cluster is down (certificate warning). Console for the Mac Studio |
 
 ### When the network is down
 
