@@ -7,8 +7,8 @@ helper for a wedged VM. The reasons are the same as on the Studio: UTM is a GUI 
 Mac sits at the login window with no GUI session) the VM wouldn't start, and a hand-started VM doesn't come back after
 a reboot or power cut.
 
-**Status:** in use since the cutover on 2026-11-27. What's left is to
-[retire UTM](todo/ready/macbook-pro-host-finish-the-move-to-qemu.md).
+**Status:** in use since the cutover on 2026-11-27
+([how it went](todo/done/macbook-pro-host-finish-the-move-to-qemu.md)).
 [`utm-talos-worker.md`](utm-talos-worker.md) stays as the history and for the first-time install of a node (the Talos
 image, the maintenance-mode quirks).
 
@@ -95,9 +95,7 @@ requests fit with room to spare, nothing is pinned to it).
    [`worker-mbp.yaml`](../talos/patches/workers/worker-mbp.yaml), as the Studio's patch does.
 6. `kubectl uncordon talos-worker-mbp`.
 
-**Rollback** was for the first week or so. The clone is the disk as it was on 2026-11-27, so going back to it now would
-also undo every Talos upgrade since. The steps were: `sudo launchctl bootout system/com.jakerobb.talos-worker-mbp`, then
-`mv ~/talos-vm/disk.qcow2.utm-backup <the UTM path above>/nocloud-amd64.qcow2`, and start the VM in UTM.
+There's no rollback to UTM any more: the backup clone and the UTM VM were deleted on 2026-12-28.
 
 ## Running it
 
@@ -109,5 +107,4 @@ also undo every Talos upgrade since. The steps were: `sudo launchctl bootout sys
   stays down for 10 minutes and the Mac isn't running its services, it sends an ntfy alert, "MacBook Pro may need
   unlocking".
 - **Disk.** UTM's image store filling the host disk has frozen the VM before. The qcow2 is about 65 GB, and
-  the host had about 65 GB free on 2026-12-28, with the cutover's backup clone still taking up space. Keep the Telegraf
-  disk alert ([host metrics](mac-host-metrics.md)).
+  the host had about 112 GB free on 2026-12-28. Keep the Telegraf disk alert ([host metrics](mac-host-metrics.md)).
