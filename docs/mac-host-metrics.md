@@ -1,7 +1,7 @@
 # Host-level metrics from Mac Talos-worker hosts
 
 Manual runbook for shipping macOS host-level stats — CPU die temperature, thermal throttling, fan RPM, power source,
-host disk space, host uptime — from the physical Mac hosts running Talos VMs in UTM to SigNoz. This is the **host**
+host disk space, host uptime — from the physical Mac hosts running Talos VMs to SigNoz. This is the **host**
 underneath the VM, not the Talos VM itself — Kubernetes-side monitoring
 (kube-prometheus-stack/node-exporter, federated into SigNoz per [
 `argocd/apps/signoz/application.yaml`](../argocd/apps/signoz/application.yaml)) already covers the VM's own CPU/memory,
@@ -30,7 +30,7 @@ Two copies of the same metrics, for two different jobs:
   free, critical below 15GiB. SigNoz has no alerting wired up (see [Future](todo/future/README.md)), which is why this second path
   exists. A failed scrape (Mac off, Telegraf stopped, firewall) shows up as the chart's default `TargetDown` alert.
 
-Why the disk alert matters: the UTM VM's disk file only takes up space on the Mac as the VM writes to it. If the Mac
+Why the disk alert matters: the Talos VM's disk file only takes up space on the Mac as the VM writes to it. If the Mac
 fills up, QEMU pauses the VM ("No space left on device") and its Talos node goes NotReady. Kubelet's own image
 cleanup can't prevent it, because it only sees the VM's virtual disk size. This happened on 2026-09-24. The SigNoz copy
 had shown the Mac at 99.8% used for hours beforehand, but nothing was alerting on it.

@@ -416,7 +416,7 @@ sha256sum -c SHA256SUMS   # 9aa3c44ab42d181dd3ecf1aa2759f2ee702e019d590110fd41c4
 
 All 3 control planes run the patched firmware. `talos-worker-3` runs the stock U-Boot 2026.10 from fork `v1.15.0-5`,
 and doesn't need the patch: it boots through GRUB, which uses no EFI variables (see "ESP size"). The 3 amd64 workers are
-unaffected (standard UEFI via Proxmox/OVMF, or the MBP's UTM VM). **The patch is still needed for every future Talos
+unaffected (standard UEFI via Proxmox/OVMF, or QEMU's own on the MBP). **The patch is still needed for every future Talos
 bump of a control plane:** the fork's plain tag still ships a `u-boot.bin` without the fix (`v1.15.0-5`'s is
 byte-identical to `v1.14.8-3`'s U-Boot 2026.10, checked 2026-12-27), and its overlay install step re-copies
 whatever is embedded in the image doing the install, silently reverting the fix. Before assuming a plain upgrade works,
@@ -1201,6 +1201,10 @@ cordon/drain, no data migration.
 **Update (2026-12-05): not retiring it yet.** `talos-worker-studio` joined
 alongside it rather than replacing it. Two nodes more than the cluster strictly
 needs means an outage and planned maintenance can happen at the same time.
+
+**Update (2026-11-27): it no longer runs in UTM.** The VM runs under QEMU as a root
+LaunchDaemon, like the Studio's. See
+[`docs/mbp-worker-qemu.md`](../docs/mbp-worker-qemu.md).
 
 **Deliberate exception to the "naming decoupled from hardware" rule** (see
 "MS-A2 workers: decided values" above): named `talos-worker-mbp`, not

@@ -1,19 +1,25 @@
 # MacBook Pro host: finish the move to QEMU
 
-The Mac Studio and the 2018 MacBook Pro (`jakerobb-mbp`, `.9`) are meant to run `talos-worker-*` the same way: a QEMU
-LaunchDaemon, [host-deploy](../../host-deploy.md), the `talos-vm-kick` helper, and an unattended FileVault unlock. The
-code for the MBP is written (see [`../../mbp-worker-qemu.md`](../../mbp-worker-qemu.md): a QEMU build with no Homebrew,
-a launcher shared with the Studio, the daemon plist and the host-deploy manifest). What is left is doing it:
+`talos-worker-mbp` has run under QEMU, the same way as the Mac Studio's worker, since 2026-11-27 (see
+[`../../mbp-worker-qemu.md`](../../mbp-worker-qemu.md)). One step is left.
 
-- **Cutover.** Follow the runbook in `mbp-worker-qemu.md`: install host-deploy and `talos-vm-kick` on the MBP, move
-  the UTM disk to `~/talos-vm/disk.qcow2`, run `scripts/mbp-worker/install.sh`, test a plain reboot (kexec may hang under
-  HVF on x86 as it did on the Studio), and uncordon.
-- **Studio re-install.** The launcher moved to `scripts/talos-vm-host/run-vm.sh` and the Studio's plist now carries the
-  VM settings, so host-deploy will raise NEEDS_INSTALL for both on the Studio. The generated QEMU arguments are
-  byte-identical, but installing restarts the VM: drain `talos-worker-studio` first, then run
-  `scripts/studio-worker/install.sh`.
-- **FileVault unlock for the MBP.** Not possible remotely: the Mac has no network at the FileVault screen (tested
+**Retire UTM.** The VM has run on QEMU for a month, through three Talos upgrades. The UTM leftovers on the MBP, checked
+2026-12-28:
+
+- `~/talos-vm/disk.qcow2.utm-backup`, the rollback clone from the cutover. It's 61 GB, but it shares whatever hasn't
+  changed since with the live disk, so deleting it frees less than that. The host has about 65 GB free, and
+  `MacHostDiskSpaceLow` warns below 40.
+- The `talos-worker-mbp` VM in UTM. Its disk was moved out at the cutover, so only its settings are left.
+- `/Applications/UTM.app`, if nothing else needs it.
+
+Deleting the clone can't be undone. Don't touch `disk.qcow2` next to it: that's the running node.
+
+## Already done
+
+- **Cutover** (2026-11-27), with host-deploy, its heartbeat and `talos-vm-kick` installed on the MBP.
+- **Reboot test.** Talos's kexec reboot works on this Mac, unlike on the Studio: the kernel logs show three (2026-12-16,
+  2026-12-26 and 2026-12-27), each back within about 15 seconds.
+- **Studio re-install** for the shared launcher.
+- **FileVault unlock:** it can't be done remotely, because the Mac has no network at the FileVault screen (tested
   2026-11-27). The watchdog on rpi5-1 alerts instead (`UNLOCK_MODE=alert`,
-  [`../../unlock-watchdog.md`](../../unlock-watchdog.md)). Left in place in case pre-boot SSH on Intel is tried
-  later.
-- **Retire UTM** once the VM has run on QEMU for a while: delete the `disk.qcow2.utm-backup` clone and the UTM VM.
+  [`../../unlock-watchdog.md`](../../unlock-watchdog.md)).

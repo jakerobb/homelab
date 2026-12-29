@@ -19,7 +19,7 @@ flowchart TB
         ups["CyberPower UPS"]
     end
 
-    subgraph mbp["2018 MacBook Pro (.9), UTM"]
+    subgraph mbp["2018 MacBook Pro (.9), QEMU"]
         w3["talos-worker-mbp (.34)"]
     end
 

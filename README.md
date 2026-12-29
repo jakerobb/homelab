@@ -42,7 +42,7 @@ only). New here? Start with [How it fits together](docs/overview.md), [Getting a
             - a Talos worker VM — `talos-worker-1` (`.31`)
             - TrueNAS / HexOS (`.33`)
         - MacBook Pro (see "On top of the rack" below), running a Talos worker VM — `talos-worker-mbp` (`.34`) —
-          under UTM. The Mac host itself is `.9`; SSH in to the Mac as `jakerobb@192.168.102.9` (key auth).
+          under QEMU/HVF as a root LaunchDaemon. The Mac host itself is `.9`; SSH in to the Mac as `jakerobb@192.168.102.9` (key auth).
         - Mac Studio (`.22`; M5 Ultra, 96GB, 2TB; see "Office" below), an interactive workstation that also runs a
           Talos worker VM —
           `talos-worker-studio` (`.36`; 16 vCPUs, 40 GiB) — under QEMU/HVF as a root LaunchDaemon. See
@@ -137,11 +137,11 @@ simple spring-clips. The back can be removed as well, but this requires a #2 Phi
 ### On top of the rack
 
 - **2018 MacBook Pro 15" / 6-core i7 / 32GB / 512GB** (about 400GB for macOS; the rest is a Boot Camp partition) —
-  connected via a **Plugable TBT3-UDV dock** to the network and to the Comet X. Runs a Talos worker VM under UTM,
+  connected via a **Plugable TBT3-UDV dock** to the network and to the Comet X. Runs a Talos worker VM under QEMU,
   `talos-worker-mbp` (`192.168.102.34`). It was meant as a stopgap until the Mac Studio's worker joined, but it's
   staying for now: two nodes more than the cluster strictly needs means an outage and planned maintenance can
   happen at the same time. See
-  [`docs/utm-talos-worker.md`](docs/utm-talos-worker.md) for the runbook and
+  [`docs/mbp-worker-qemu.md`](docs/mbp-worker-qemu.md) for the runbook and
   [`talos/README.md`](talos/README.md#additional-worker-talos-worker-mbp-added-2026-09-22) for the decision writeup.
   A native Telegraf agent on the physical host itself (outside the VM) ships CPU die temp, thermal throttling, fan
   RPM, power source, and host disk space to SigNoz — see [`docs/mac-host-metrics.md`](docs/mac-host-metrics.md).
