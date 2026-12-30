@@ -3,7 +3,11 @@
 The CronJob's init container has already made the fixture from the newest
 nightly backup (`restock-radar fixture make`), scrubbed of the subscribers'
 data. This commits it to the fixture-refresh branch, on top of main, and keeps
-one pull request open for it. Only GitHub's API: no git, no clone.
+one pull request open for it, which GitHub merges once its required checks pass
+(auto-merge). Only GitHub's API: no git, no clone.
+
+When a table has lost more than half its rows, the pull request is left for a
+person to merge: the tests may not notice that data is missing.
 
 If the fixture is the same as main's, there is nothing to propose: an open
 pull request from an earlier week is closed, and nothing else happens.
@@ -34,6 +38,8 @@ PATH_IN_REPO = os.environ.get("PATH_IN_REPO", "e2e/fixture.sql")
 FIXTURE = os.environ.get("FIXTURE", "/work/fixture.sql")
 DRY_RUN = os.environ.get("DRY_RUN", "false").lower() == "true"
 TOKEN = os.environ.get("GITHUB_TOKEN", "")
+# A table smaller than this can lose half its rows without it meaning anything.
+MIN_ROWS = 20
 
 
 def api(method, path, body=None, ok404=False):
@@ -100,6 +106,32 @@ def changes_table(old, new):
     return "\n".join(["| Table | Rows in main | Rows now | Change |", "|---|---:|---:|---:|", *rows])
 
 
+def emptied(old, new):
+    """The tables of any size that have lost more than half their rows."""
+    return sorted(t for t, n in old.items() if n >= MIN_ROWS and new.get(t, 0) < n / 2)
+
+
+def set_auto_merge(pull, wanted):
+    """Has GitHub merge the pull request when its required checks pass, or stops it from doing so."""
+    if bool(pull.get("auto_merge")) == wanted:
+        return
+    if wanted:
+        graphql(
+            """mutation($id: ID!) {
+              enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH}) { clientMutationId }
+            }""",
+            {"id": pull["node_id"]},
+        )
+    else:
+        graphql(
+            """mutation($id: ID!) {
+              disablePullRequestAutoMerge(input: {pullRequestId: $id}) { clientMutationId }
+            }""",
+            {"id": pull["node_id"]},
+        )
+    print(f"auto-merge is {'on' if wanted else 'off'} for #{pull['number']}")
+
+
 def open_pull():
     owner = REPO.split("/")[0]
     pulls = api("GET", f"/repos/{REPO}/pulls?state=open&base={BASE}&head={owner}:{BRANCH}")
@@ -136,11 +168,17 @@ def main():
     if current_sha:
         blob = api("GET", f"/repos/{REPO}/git/blobs/{current_sha}")
         old_counts = row_counts(base64.b64decode(blob["content"]).decode())
-    changes = changes_table(old_counts, row_counts(text))
+    new_counts = row_counts(text)
+    changes = changes_table(old_counts, new_counts)
+    lost = emptied(old_counts, new_counts)
+    if lost:
+        merging = f"**Not merging itself:** {', '.join(f'`{t}`' for t in lost)} lost more than half {'its' if len(lost) == 1 else 'their'} rows. If that's right, merge it by hand once the checks pass."
+    else:
+        merging = "It merges itself once the required checks pass, and is then every pull request's fixture."
     title = f"Refresh the end-to-end test fixture from {backup}"
     body = f"""Made by the homelab's weekly `restock-radar-fixture` CronJob from `{backup}`, the newest nightly backup, with `restock-radar fixture make`: the `us` and `uk` regions, no subscriber data, editors' names replaced. See e2e/README.md.
 
-If the `e2e` check passes, merging this makes it every pull request's fixture. If it fails, the new data has a shape the code or a test doesn't handle: worth fixing either way.
+{merging} If the `e2e` check fails, the new data has a shape the code or a test doesn't handle: worth fixing either way.
 
 {changes}
 
@@ -150,6 +188,7 @@ If this is still open next week, that run adds a commit with the newer fixture, 
         print(f"DRY_RUN: would commit {PATH_IN_REPO} to {BRANCH} and {'update #' + str(pull['number']) if pull else 'open a pull request'}:")
         print(title)
         print(body)
+        print(f"DRY_RUN: would turn auto-merge {'off' if lost else 'on'}")
         return
 
     # The commit has to be signed: main's ruleset blocks merging a pull request
@@ -166,6 +205,7 @@ If this is still open next week, that run adds a commit with the newer fixture, 
         if on_branch and on_branch["sha"] == git_blob_sha(data):
             api("PATCH", f"/repos/{REPO}/pulls/{pull['number']}", {"title": title, "body": body})
             print(f"{pull['html_url']} already has this fixture; updated its description")
+            set_auto_merge(pull, not lost)
             return
     else:
         head_sha = base_sha
@@ -198,6 +238,9 @@ If this is still open next week, that run adds a commit with the newer fixture, 
     else:
         created = api("POST", f"/repos/{REPO}/pulls", {"title": title, "head": BRANCH, "base": BASE, "body": body})
         print(f"opened {created['html_url']}")
+        pull = created
+    # Last, so that if GitHub refuses, the pull request is there to merge by hand and the Job's failure says so.
+    set_auto_merge(pull, not lost)
 
 
 if __name__ == "__main__":

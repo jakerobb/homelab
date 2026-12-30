@@ -4,8 +4,9 @@ Once a week a CronJob makes
 [restock-radar](https://github.com/jakerobb/restock-radar)'s end-to-end test
 fixture (`e2e/fixture.sql`) from the newest nightly backup and proposes it as a
 pull request from the `fixture-refresh` branch. That pull request's `e2e` check
-says whether the code copes with the newest data; merging it makes it every
-pull request's fixture. restock-radar's
+says whether the code copes with the newest data. If the required checks pass it
+[merges itself](#merging), and is then every pull request's fixture.
+restock-radar's
 [`e2e/README.md`](https://github.com/jakerobb/restock-radar/blob/main/e2e/README.md)
 describes the fixture and the tests.
 
@@ -57,13 +58,28 @@ request merged into `main`); with none open, the branch starts again from
 GitHub close it. Commits are authored as the token's owner.
 restock-radar's preview workflow skips the `fixture-refresh` branch.
 
+## Merging
+
+The job turns on GitHub's auto-merge for the pull request, so GitHub squashes and
+merges it once `main`'s required checks pass, a few minutes after the job. If one
+fails it stays open: the new data has a shape the code or a test doesn't handle.
+Next week's run adds newer data to it.
+
+It is left for you to merge when a table of 20 rows or more has lost over half of
+them, since the tests may pass with data missing. The description says which
+table.
+
+Merging deploys nothing: restock-radar's `docker-publish.yml` ignores changes to
+`e2e/`, which isn't in the image.
+
 ## Setup (once)
 
 1. Create a fine-grained GitHub PAT on `jakerobb/restock-radar` only, with
-   "Contents: Read and write" and "Pull requests: Read and write", and store
-   it in 1Password's `homelab-k8s` vault as a Secure Note titled
-   `restock-radar-fixture-github`, concealed field `token`.
-2. The image must have `fixture make --out` taking a backups directory. The
+   "Contents: Read and write" and "Pull requests: Read and write" (auto-merge
+   needs both), and store it in 1Password's `homelab-k8s` vault as a Secure
+   Note titled `restock-radar-fixture-github`, concealed field `token`.
+2. restock-radar's settings must have "Allow auto-merge" on.
+3. The image must have `fixture make --out` taking a backups directory. The
    CronJob's image is the same pin as `manifests/restock-radar/deployment.yaml`,
    which Renovate bumps together.
 
@@ -98,6 +114,9 @@ out.
   permission above. Replace it in 1Password; ESO picks it up within a day, or
   sooner with `kubectl -n restock-radar-fixture annotate externalsecret
   restock-radar-fixture-github force-sync=$(date +%s) --overwrite`.
+- **`refresh` fails with "GraphQL:" after opening the pull request:** GitHub
+  refused to turn on auto-merge. Merge the pull request by hand, and check the
+  token's permissions and the repo's "Allow auto-merge" setting.
 - **Can't reach GitHub:** `hubble observe -n restock-radar-fixture --verdict
   DROPPED`. GitHub's API must still be `api.github.com`.
 - **The backups path:** if the `restock-radar-backups` PVC is ever recreated,
