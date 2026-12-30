@@ -11,7 +11,8 @@ the reasons are in argocd/README.md's Renovate section.
                                                   # squash-merge the reviewed commit;
                                                   # --fixes: it should repair WHAT, which is
                                                   # broken now, so don't wait for a weekday
-    renovate_prs.py hold REPO NUMBER BODY_FILE    # `hold` label plus one comment
+    renovate_prs.py hold REPO NUMBER BODY_FILE    # `hold` label plus one comment, and a failing
+                                                  # status if Renovate would merge it by itself
     renovate_prs.py merged [HOURS]                # merged in the last HOURS (25)
     renovate_prs.py check REPO NUMBER             # diff and class only, any PR state
 
@@ -36,6 +37,8 @@ CRONJOB = Path(__file__).resolve().parents[3] / "manifests/renovate/cronjob.yaml
 GUARD = str(Path(__file__).resolve().with_name("guarded_upgrade.py"))
 HOLD_LABEL = "hold"
 MARKER = "<!-- renovate-hold: {} -->"
+# Renovate ignores the label when it merges a PR itself, but not a failing status.
+HOLD_STATUS = "upgrade-checker/hold"
 
 # Generated files: their content follows from the manifest next to them.
 LOCK_FILES = ("package-lock.json", "go.mod", "go.sum", ".terraform.lock.hcl")
@@ -61,6 +64,7 @@ ATTENDED = re.compile(
 STORAGE = re.compile(
     r"^(argocd/apps|manifests)/(democratic-csi|democratic-csi-nfs|local-path-provisioner|external-snapshotter)/"
 )
+OWN_IMAGE = re.compile(rf"^Update docker\.io/{OWNER}/")  # our own deploys, not upgrades
 ONE_A_DAY = ("guarded", "storage", "attended")  # strictest first
 COMPOSE_FILE = "docker-compose/docker-compose.yml"
 
@@ -184,9 +188,43 @@ def too_new(old_lock, new_lock, now=None):
             if when is None or when > cutoff]
 
 
-def release_age_problems(repo, pr):
+def version_key(version):
+    """Sorts versions in semver order."""
+    core, _, pre = version.split("+")[0].partition("-")
+    return ([int(x) for x in core.split(".")], not pre,
+            [(0, int(x), "") if x.isdigit() else (1, 0, x) for x in pre.split(".")])
+
+
+def highest(packages):
+    """{name: {major: highest version}}"""
+    names = {}
+    for name, version in packages:
+        if re.match(r"\d+\.\d+\.\d+", version):
+            majors = names.setdefault(name, {})
+            major = version.split(".")[0]
+            majors[major] = max(majors.get(major, version), version, key=version_key)
+    return names
+
+
+def downgrades(old_lock, new_lock):
+    """The packages new_lock moves to an older version. The same rules as check-release-age.mjs: compare the
+    highest version of each major; a major that disappears only counts if an older major replaces it."""
+    found, now = [], highest(npm_versions(new_lock))
+    for name, was in sorted(highest(npm_versions(old_lock)).items()):
+        if name not in now:
+            continue
+        pairs = [(version, now[name][major]) for major, version in was.items() if major in now[name]]
+        old_top, new_top = (max(x.values(), key=version_key) for x in (was, now[name]))
+        if new_top.split(".")[0] not in was:
+            pairs.append((old_top, new_top))
+        found += [f"{name} {a} -> {b}" for a, b in pairs if version_key(b) < version_key(a)]
+    return found
+
+
+def lock_file_problems(repo, pr):
     """Renovate gives npm the release-age cutoff, but drops it when a version we already have is
-    newer than that, so look at what actually ended up in the lock files. Security fixes don't wait."""
+    newer than that, and when it doesn't, a rebuild can go back to older versions. So look at what
+    actually ended up in the lock files. Security fixes don't wait."""
     if pr["headRefName"].endswith("-vulnerability"):
         return []
     def lock(path, ref):
@@ -197,7 +235,11 @@ def release_age_problems(repo, pr):
     for f in (f for page in pages for f in page):
         path = f["filename"]
         if path.rsplit("/", 1)[-1] == "package-lock.json" and f["status"] == "modified":
-            new = too_new(lock(path, "main"), lock(path, pr["headRefOid"]))
+            old_lock, new_lock = lock(path, "main"), lock(path, pr["headRefOid"])
+            down = downgrades(old_lock, new_lock)
+            if down:
+                problems.append(f"{path} has npm versions going down: {', '.join(down)}")
+            new = too_new(old_lock, new_lock)
             if new:
                 problems.append(f"{path} has npm versions under {MIN_AGE.days} days old: {', '.join(new)}")
     return problems
@@ -212,7 +254,7 @@ def is_renovates(pr):
 
 def evaluate(repo, pr):
     blockers, kind, key, guarded = read_diff(repo, pr["number"])
-    blockers += release_age_problems(repo, pr)
+    blockers += lock_file_problems(repo, pr)
     labels = {x["name"] for x in pr["labels"]}
     if not is_renovates(pr):
         blockers.append("not a Renovate branch of this repo")
@@ -227,13 +269,17 @@ def evaluate(repo, pr):
     bad = [f"{n}: {s}" for n, s in checks.items() if s not in ("SUCCESS", "NEUTRAL", "SKIPPED")]
     if bad or not checks:
         blockers.append("checks not green: " + (", ".join(bad) or "none reported"))
-    if "automerge" in labels:
-        blockers.append("Renovate merges this one itself")
+    automerge = "automerge" in labels
+    if automerge and OWN_IMAGE.match(pr["title"]):
+        blockers.append("our own image, which Renovate merges itself")
     held = any(c["author"]["login"] == OWNER and MARKER.format(key) in c["body"] for c in pr["comments"])
     if held:
         blockers.append("held at this version")
+        if automerge and HOLD_STATUS not in checks:  # a rebase loses it
+            blockers.append("but Renovate can still merge it: run `hold` again")
     return {"repo": repo, "number": pr["number"], "title": pr["title"], "url": pr["url"], "sha": pr["headRefOid"],
-            "opened": pr["createdAt"], "class": kind, "guarded": guarded, "held": held, "key": key, "blockers": blockers}
+            "opened": pr["createdAt"], "class": kind, "guarded": guarded, "automerge": automerge,
+            "held": held, "key": key, "blockers": blockers}
 
 
 def merged_since(repo, since):
@@ -300,10 +346,13 @@ def cmd_hold(repo, number, body_file):
     if repo not in repos() or not is_renovates(pr) or pr["state"] != "OPEN":
         sys.exit(f"REFUSED: {repo}#{number} is not an open Renovate PR")
     result = evaluate(repo, pr)
+    slug = f"{OWNER}/{repo}"
+    if result["automerge"]:
+        gh("api", f"repos/{slug}/statuses/{result['sha']}", "-f", "state=failure", "-f", f"context={HOLD_STATUS}",
+           "-f", "description=Held by the upgrade checker; see its comment")
     if result["held"]:
         print(f"{repo}#{number} already has a comment for this version")
         return
-    slug = f"{OWNER}/{repo}"
     gh("label", "create", HOLD_LABEL, "-R", slug, "--color", "d93f0b",
        "--description", "Reviewed by the upgrade checker and left for a human", check=False)
     gh("pr", "edit", str(number), "-R", slug, "--add-label", HOLD_LABEL)
@@ -314,11 +363,10 @@ def cmd_hold(repo, number, body_file):
 
 def cmd_merged(hours="25"):
     since = datetime.now(timezone.utc) - timedelta(hours=float(hours))
-    own_image = re.compile(rf"^Update docker\.io/{OWNER}/")  # our own deploys, not upgrades
     names = repos()
     out = [{"repo": r, **{k: p[k] for k in ("number", "title", "url", "mergedAt")}}
            for r, prs in zip(names, each(lambda r: merged_since(r, since), names))
-           for p in prs if not own_image.match(p["title"])]
+           for p in prs if not OWN_IMAGE.match(p["title"])]
     print(json.dumps(out, indent=2))
 
 

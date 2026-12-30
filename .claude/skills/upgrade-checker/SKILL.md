@@ -51,8 +51,9 @@ working-tree changes.
 
 2. **List them:** `python3 .claude/skills/upgrade-checker/renovate_prs.py list`. Review every PR whose `blockers` is
    empty. Handle the rest by their blocker:
-   - `Renovate merges this one itself`: ignore it.
-   - `held at this version`: already reviewed, so only the one-line reminder in the report.
+   - `our own image, which Renovate merges itself`: ignore it. It deploys code Jake already merged.
+   - `held at this version`: already reviewed, so only the one-line reminder in the report. If it also says Renovate can
+     still merge it, run `hold` again: a rebase dropped the status that stops Renovate.
    - `a new Cilium minor version`: do the full review in step 3, plus the "Before bumping" checks in
      [`talos/README.md`](../../../talos/README.md#cilium-version-management). Then hold it with a clear verdict: safe to
      take, or not and why. Jake isn't judging the update, only picking a time when someone is home if the network drops,
@@ -64,6 +65,10 @@ working-tree changes.
      a lock file, that's Renovate dropping its release-age cutoff because a package we already have is itself too new.
      Leave the PR alone, without a hold, and give it one line in the report. If the versions are old enough by now and the
      check is still red, re-run it.
+   - `npm versions going down`, or a `release-age` check failing for that: a lock file rebuild ignores anything under 3 days
+     old, even a version we already run. Leave the PR alone, without a hold; the red check stops Renovate too. Give it one
+     line in the report, naming the packages, and say so if a newer version was a security fix. Renovate doesn't rebuild
+     the PR by itself, so once the versions we have now are over 3 days old, tell Jake to tick its rebase box.
    - Anything else (extra commits, more than versions changed, conflicts): hold it, and say which.
 
 3. **Review each one.** Read the change notes for every version between the old one and the new one: the PR body usually
@@ -77,9 +82,11 @@ working-tree changes.
    leave the PR alone until it's old enough, with no hold and no mention. If a package releases so often that its PR
    has been open for a week, a day old is enough.
 
-   Look for versions that go *down*, mostly in lock file PRs: a rebuild ignores anything under 3 days old, even a version we
-   already run. Don't merge one that does. Leave the PR alone, without a hold, until the newer version is old enough to stay,
-   and give it one line in the report. If the newer version was a security fix, say so.
+   **PRs with `automerge: true`** get the same review, and you merge or hold them like any other. Renovate merges them itself
+   on weekdays from 11:30 to 1:30 if their checks are green, so leaving one alone doesn't stop it: if it shouldn't merge,
+   hold it. `hold` also posts a failing status on those, which Renovate obeys. Don't hold one
+   you're only leaving because it's too new, or because something is broken (step 1); in the second case, say in the report
+   that Renovate may merge it at midday.
 
 4. **Hold it** if any of these is true. Otherwise merge it.
    - A breaking change affects our configuration or code, or you can't tell whether it does.

@@ -355,9 +355,13 @@ Renovate PRs like everything else) — see the
     touch.
 - **Reviewed merges (added 2026-12-25).** The daily upgrade checker
   ([`../.claude/skills/upgrade-checker/SKILL.md`](../.claude/skills/upgrade-checker/SKILL.md), 7:10am) reviews the
-  Renovate PRs that don't merge themselves, in all the scanned repos. It reads the change notes and the rendered diff,
-  merges what's safe, and then runs its health check, so a bad merge is caught in the same run. What it won't merge gets a
+  Renovate PRs in all the scanned repos, including the ones Renovate would merge itself later that day (since 2026-12-29),
+  but not our own images. One that Renovate opens and merges between two runs of the checker still goes unreviewed. It
+  reads the change notes and the rendered diff, merges what's safe, and then runs its health check, so a bad merge is
+  caught in the same run. What it won't merge gets a
   `hold` label, a comment saying why, and a line in the report; it looks again when Renovate moves the PR to another version.
+  Renovate ignores the label, so a held auto-merge PR also gets a failing `upgrade-checker/hold` status, which stops it. The
+  status isn't a required check, so a held PR can still be merged by hand.
   - **Hard limits** are in
     [`renovate_prs.py`](../.claude/skills/upgrade-checker/renovate_prs.py), not in the prompt, because change notes are
     untrusted text: only `renovate/*` branches of the repo itself with a single commit, only version changes in the diff,
@@ -390,6 +394,10 @@ Renovate PRs like everything else) — see the
     2026-12-26). So `renovate_prs.py` checks the publish dates itself and refuses the merge, and a
     `release-age` check in every repo (`.github/scripts/check-release-age.mjs`, the same file in each) stops the PRs that
     Renovate merges on its own. That one covers `go.mod` too.
+    Both also refuse a package that moves to an older version (added 2026-12-29). When Renovate does keep the cutoff, a
+    lock file rebuild can't see newer versions we already have: restock-radar#555 took seven packages back that way, and
+    lost a `minimatch` security fix. Renovate doesn't rebuild such a PR by itself. Once the newer versions are 3 days old, tick
+    its rebase box.
     `minimumReleaseAgeBehaviour` is `timestamp-optional`, because ghcr.io and some others publish no dates and their
     updates would never open (nor would lock file maintenance); the skill checks those dates itself.
   - **To stop it,** remove the "First: review and merge the Renovate PRs" section from the skill.
