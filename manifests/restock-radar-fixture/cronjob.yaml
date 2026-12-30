@@ -1,6 +1,6 @@
 # Weekly: makes restock-radar's end-to-end test fixture from the newest nightly
-# backup and proposes it to jakerobb/restock-radar as a pull request. Its e2e
-# check then says whether the code copes with the newest data. See
+# backup and proposes it to jakerobb/restock-radar as a pull request, which
+# merges itself if the checks, e2e among them, say the code copes with it. See
 # docs/restock-radar-fixture.md.
 #
 # Two steps, so the unscrubbed backup never meets the GitHub token: the init
@@ -14,7 +14,7 @@ metadata:
   namespace: restock-radar-fixture
 spec:
   # Monday 5am: the newest backup is Sunday's (they're taken at 17:28 UTC), and
-  # the pull request is waiting at the start of the week.
+  # the week starts with the new fixture merged. Merging it deploys nothing.
   schedule: "0 5 * * 1"
   timeZone: America/Detroit
   concurrencyPolicy: Forbid
