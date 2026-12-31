@@ -4,7 +4,7 @@ Every push to `main` in the four Go app repos builds and pushes a new image, eve
 into it. Their `docker-publish.yml` runs on any push (`restock-radar`'s ignores only `e2e/**`), but each `Dockerfile`
 copies in only `src/` (plus `ui/` in restock-radar and `sample-programs/` in modbus-eth-controller). A change to
 `docs/`, `README.md`, `.github/`, `.claude/` or `renovate.json` still gets a new timestamp tag. This repo's Renovate then
-opens a PR for it, the tier-1 rule for `docker.io/jakerobb/*` in [`renovate.json`](../../../renovate.json) auto-merges
+opens a PR for it, the `AUTO-MERGE` rule for `docker.io/jakerobb/*` in [`renovate.json`](../../../renovate.json) auto-merges
 it, and Argo CD rolls the pod onto the same binary.
 
 Of 148 recent image builds, 45 came from pushes that changed nothing in the image:

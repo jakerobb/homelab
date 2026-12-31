@@ -1,77 +1,15 @@
-"""Tests for renovate_prs.py's lock file checks and holds. No network needed.
+"""Tests for renovate_prs.py's holds and reverts. No network needed.
 
     python3 -m unittest discover -s .claude/skills/upgrade-checker
 """
 
-import json
 import unittest
-from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 import renovate_prs as r
 
-NOW = datetime(2026, 12, 26, 9, 34, tzinfo=timezone.utc)
-
-
-def lock(**packages):
-    return json.dumps({"packages": {"": {"version": "1.0.0"}, **{
-        f"node_modules/{name}": {"version": v} if isinstance(v, str) else v for name, v in packages.items()}}})
-
-
-class TooNew(unittest.TestCase):
-    def check(self, old, new, ages):
-        def published(package):
-            days = ages.get("@".join(package))
-            return None if days is None else NOW - timedelta(days=days)
-        with mock.patch.object(r, "published", published):
-            return r.too_new(old, new, NOW)
-
-    def test_young_version_is_reported_and_old_enough_one_is_not(self):
-        self.assertEqual(self.check(lock(a="1.0.0", b="1.0.0"), lock(a="1.0.1", b="1.0.1"),
-                                    {"a@1.0.1": 0.3, "b@1.0.1": 3.1}), ["a@1.0.1"])
-
-    def test_young_version_we_already_have_is_fine(self):
-        self.assertEqual(self.check(lock(a="1.0.1"), lock(a="1.0.1"), {"a@1.0.1": 0.3}), [])
-
-    def test_unknown_age_is_reported(self):
-        self.assertEqual(self.check(lock(), lock(a="1.0.0"), {}), ["a@1.0.0"])
-
-    def test_nested_aliased_linked_and_bundled_packages(self):
-        new = lock(**{"a/node_modules/@s/b": "2.0.0", "alias": {"name": "real", "version": "1.0.0"},
-                      "here": {"version": "1.0.0", "link": True}, "inner": {"version": "1.0.0", "inBundle": True}})
-        self.assertEqual(r.npm_versions(new), {("@s/b", "2.0.0"), ("real", "1.0.0")})
-
-    def test_security_fixes_do_not_wait(self):
-        with mock.patch.object(r, "gh_json", side_effect=AssertionError("should not look")):
-            self.assertEqual(r.lock_file_problems("x", {"headRefName": "renovate/npm-vite-vulnerability"}), [])
-
-
-class Downgrades(unittest.TestCase):
-    def check(self, old, new, expected):
-        self.assertEqual(r.downgrades(lock(**old), lock(**new)), expected)
-
-    def test_lower_version_is_reported_and_higher_or_new_one_is_not(self):
-        self.check({"a": "11.0.27", "b": "1.0.9"}, {"a": "11.0.23", "b": "1.0.10", "c": "1.0.0"},
-                   ["a 11.0.27 -> 11.0.23"])
-
-    def test_each_major_is_compared_with_itself(self):
-        self.check({"a": "2.0.1", "x/node_modules/a": "1.0.0"}, {"a": "2.0.0", "x/node_modules/a": "1.0.1"},
-                   ["a 2.0.1 -> 2.0.0"])
-
-    def test_moving_a_copy_or_dropping_a_major_is_fine(self):
-        self.check({"a": "2.0.0", "x/node_modules/a": "1.0.0"}, {"a": "1.0.0", "x/node_modules/a": "2.0.0"}, [])
-        self.check({"a": "2.0.0", "x/node_modules/a": "1.0.0"}, {"a": "1.0.1"}, [])
-
-    def test_going_back_a_major_is_reported(self):
-        self.check({"a": "2.0.0"}, {"a": "1.9.0"}, ["a 2.0.0 -> 1.9.0"])
-
-    def test_prereleases(self):
-        self.check({"a": "1.0.0", "b": "1.0.0-rc.2"}, {"a": "1.0.0-rc.1", "b": "1.0.0-rc.10"},
-                   ["a 1.0.0 -> 1.0.0-rc.1"])
-
-
 class Automerge(unittest.TestCase):
-    def evaluate(self, title="Lock file maintenance", labels=("automerge",), held=False, status=False):
+    def evaluate(self, title="Lock file maintenance", labels=("automerge",), held=False, status=False, reverted=None):
         pr = {"number": 1, "title": title, "url": "", "state": "OPEN", "isDraft": False, "author": {"login": r.OWNER},
               "baseRefName": "main", "headRefName": "renovate/x", "headRefOid": "abc", "isCrossRepository": False,
               "labels": [{"name": x} for x in labels], "commits": [1], "mergeable": "MERGEABLE", "createdAt": "",
@@ -79,13 +17,18 @@ class Automerge(unittest.TestCase):
               "statusCheckRollup": [{"name": "ci", "conclusion": "SUCCESS"}]
               + ([{"context": r.HOLD_STATUS, "state": "FAILURE"}] if status else [])}
         with mock.patch.object(r, "read_diff", return_value=([], "normal", "key", [])), \
-                mock.patch.object(r, "lock_file_problems", return_value=[]):
+                mock.patch.object(r, "reverted_keys", return_value=reverted or {}):
             return r.evaluate("x", pr), pr
 
     def test_automerge_prs_are_reviewed_except_our_own_images(self):
         self.assertEqual(self.evaluate()[0]["blockers"], [])
         self.assertEqual(self.evaluate(f"Update docker.io/{r.OWNER}/x Docker tag to v1")[0]["blockers"],
                          ["our own image, which Renovate merges itself"])
+
+    def test_a_reverted_version_is_not_merged_again(self):
+        self.assertEqual(self.evaluate(reverted={"key": 7})[0]["blockers"],
+                         ["this version was merged before and reverted (#7)"])
+        self.assertEqual(self.evaluate(reverted={"other": 7})[0]["blockers"], [])
 
     def test_a_hold_that_lost_its_status_is_reported(self):
         again = "but Renovate can still merge it: run `hold` again"
@@ -107,6 +50,55 @@ class Automerge(unittest.TestCase):
         self.assertIn(("pr", "comment"), self.hold())
         self.assertEqual(self.hold(held=True), [status])
         self.assertNotIn(status, self.hold(labels=()))
+
+
+class Revert(unittest.TestCase):
+    BUMP = {"a.yaml": (["image: a:2"], ["image: a:1"])}
+    UNDO = {"a.yaml": (["image: a:1"], ["image: a:2"])}
+
+    def revert(self, diff=None, checks="SUCCESS", merged=(5,), was=("lint", "renovate/stability-days")):
+        """Returns (the gh calls made, how it ended)."""
+        calls = []
+
+        def gh(*args, **_):
+            calls.append(args[:3])
+            return mock.Mock(stdout=f"https://github.com/{r.OWNER}/x/pull/6\n")
+
+        def load(repo, number):
+            done = ("pr", "merge", "6") in calls
+            return {"url": "u", "state": "MERGED" if done else "OPEN", "commits": [1], "mergeable": "MERGEABLE",
+                    "headRefOid": "abc", "statusCheckRollup": [{"name": "lint", "conclusion": checks}] if number == 6 else
+                    [{"name": n, "conclusion": "SUCCESS"} for n in was]}
+        with mock.patch.multiple(
+                r, gh=gh, load=load, repos=lambda: ["x"], reverted_keys=lambda _: {}, CHECKS_TIME=0,
+                merged_since=lambda *_: [{"number": n, "title": "Update a to 2"} for n in merged],
+                read_diff=lambda *_: ([], "normal", "key", []),
+                changes=lambda _, n: self.BUMP if n == 5 else diff or self.UNDO), \
+                mock.patch.object(r.Path, "read_text", return_value="why"), mock.patch("builtins.print"), \
+                mock.patch.object(r.time, "sleep"):
+            try:
+                r.cmd_revert("x", "5", "file")
+                return calls, "ok"
+            except SystemExit as e:
+                return calls, str(e)
+
+    def test_merges_the_exact_opposite_once_green(self):
+        calls, end = self.revert()
+        self.assertEqual(end, "ok")
+        self.assertIn(("pr", "merge", "6"), calls)
+        self.assertLess(calls.index(("pr", "comment", "5")), calls.index(("pr", "revert", "5")))
+
+    def test_leaves_anything_else_open(self):
+        for kwargs in ({"diff": {"a.yaml": (["image: a:0"], ["image: a:2"])}}, {"checks": "FAILURE"}, {"checks": "PENDING"},
+                       {"was": ("lint", "e2e")}):
+            calls, end = self.revert(**kwargs)
+            self.assertIn("NOT merged", end)
+            self.assertNotIn(("pr", "merge", "6"), calls)
+
+    def test_refuses_what_was_not_just_merged(self):
+        calls, end = self.revert(merged=())
+        self.assertIn("REFUSED", end)
+        self.assertEqual(calls, [])
 
 
 if __name__ == "__main__":

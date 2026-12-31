@@ -284,26 +284,12 @@ Renovate PRs like everything else) — see the
   auto-merge ones that have passed lint, on weekdays (see "Auto-merge" below).
   Three midday runs because Renovate automerges at most two PRs per repo per
   run.
-- **Auto-merge (added 2026-10-18).** A small, explicit slice of Renovate's PRs
-  merges itself once the required `lint` check passes; everything else gets a
-  review first (see "Reviewed merges" below). Merging deploys (ArgoCD auto-syncs `main`), so the list is
-  deliberately conservative, and it lives in `renovate.json` as
-  `packageRules` whose descriptions start with `AUTO-MERGE`. Nothing is
-  auto-merged unless a rule says so. Eligible PRs get an `automerge` label.
-  - **What merges:** our own app images (`docker.io/jakerobb/*`: restock-radar,
-    nut-relay, truenas-exporter, modbus-eth-controller; any version, since their
-    timestamp tags read as majors); GitHub Actions patch and digest bumps (held 3
-    days); the `renovate/renovate` image's minor and patch (held 3 days); and
-    patch bumps of Glance, Headlamp and Radar. In the five repos with npm lock
-    files, weekly lock file maintenance too (each repo's own `renovate.json`).
-  - **What needs a review first, on purpose:** every Helm chart (kube-prometheus-stack,
-    SigNoz, cert-manager, ESO, democratic-csi, Authelia, ARC) and anything with
-    CRDs, until the remaining hand-applied CRDs are under ArgoCD and the
-    rendered diff covers them (see [Watch the first Renovate auto-merges](../docs/todo/ready/watch-the-first-renovate-auto-merges-then-widen-the-rules.md)); Cilium and ArgoCD (manual
-    sync, and a merge isn't a deploy); ntfy (the alert delivery path); the ARC
-    runner image and the tool versions pinned in the runner Dockerfile and
-    workflows (a bad runner breaks lint for every PR, and the PR's own lint runs
-    on the *old* runner); Terraform providers; and every major update.
+- **Auto-merge: our own images only (narrowed 2026-12-31).** Our own app images (`docker.io/jakerobb/*`) merge
+  themselves once `lint` passes, because they deploy code that was reviewed when it merged in the app's repo. Merging deploys
+  (ArgoCD auto-syncs `main`), so everything else gets a review first (see "Reviewed merges" below). The rule is the one in
+  `renovate.json` whose description starts with `AUTO-MERGE`. Eligible PRs get an `automerge` label. GitHub Actions patches,
+  the Renovate image, some dashboards and the app repos' npm updates used to merge themselves too, after a 3-day wait. Without
+  the wait, nobody would have looked at them.
   - **Image digest pinning (added 2026-11-09).** `renovate.json` extends
     `docker:pinDigests`, so every container image reference (Kubernetes
     manifests, the Compose file, Dockerfiles, and the arc-runners pod template)
@@ -312,7 +298,7 @@ Renovate PRs like everything else) — see the
     instead of silently changing what runs. The initial pinning is one grouped
     PR ("container image digest pins"). The digest is the multi-arch index
     digest, so it works on both the arm64 and amd64 nodes. Digest-only updates
-    are not auto-merged (only the rules above are). Not pinned: the `tag:` values
+    are not auto-merged. Not pinned: the `tag:` values
     in the Authelia and democratic-csi Helm values (see the rule in
     `renovate.json`; it's unverified that those charts render a digest in the
     tag correctly). A pinned image whose tag moves on the registry keeps running
@@ -327,8 +313,7 @@ Renovate PRs like everything else) — see the
     4:30am merges at 11:30 the same weekday; one opened at 11:30 merges at 12:30
     if lint has passed by then, else the next weekday. PRs that become eligible
     over a weekend wait until Monday and merge together.
-    `internalChecksFilter: strict` keeps PRs with a release-age hold from being
-    opened until the hold has passed. `rebaseWhen: conflicted` (added
+    `rebaseWhen: conflicted` (added
     2026-10-30) keeps a green PR green: under the default, a PR that fell
     behind `main` was rebased by the 11:30 run itself, which restarted CI after
     Renovate had already checked for automerge, so it missed the one run in the
@@ -348,58 +333,57 @@ Renovate PRs like everything else) — see the
     (render, kubeconform, image architectures, the rendered-diff comment), the
     deploy alerts, and ArgoCD notifications to ntfy. A bad merge is reverted
     with `git revert` on `main`.
-  - **To stop it,** delete the `AUTO-MERGE` rules, or set `"automerge": false`
+  - **To stop it,** delete the `AUTO-MERGE` rule, or set `"automerge": false`
     at the top level of `renovate.json`; the CronJob can keep both runs.
   - **Scope.** This `renovate.json` only covers this repo. The app repos the
     CronJob also scans each have their own `renovate.json`, which this doesn't
     touch.
 - **Reviewed merges (added 2026-12-25).** The daily upgrade checker
   ([`../.claude/skills/upgrade-checker/SKILL.md`](../.claude/skills/upgrade-checker/SKILL.md), 7:10am) reviews the
-  Renovate PRs in all the scanned repos, including the ones Renovate would merge itself later that day (since 2026-12-29),
-  but not our own images. One that Renovate opens and merges between two runs of the checker still goes unreviewed. It
-  reads the change notes and the rendered diff, merges what's safe, and then runs its health check, so a bad merge is
-  caught in the same run. What it won't merge gets a
+  Renovate PRs in all the scanned repos, except our own images. It reads the change notes (or the actual changes) and the
+  rendered diff, backs up what needs it, merges what's safe, tests it, and rolls back what breaks. What it won't merge gets a
   `hold` label, a comment saying why, and a line in the report; it looks again when Renovate moves the PR to another version.
-  Renovate ignores the label, so a held auto-merge PR also gets a failing `upgrade-checker/hold` status, which stops it. The
+  Renovate ignores the label, so a held PR that Renovate could merge also gets a failing `upgrade-checker/hold` status. The
   status isn't a required check, so a held PR can still be merged by hand.
+  - **No waiting (since 2026-12-31).** There's no `minimumReleaseAge` in any repo, no weekday rule, and no limit on sensitive
+    updates per day. A 3-day wait was tried from 2026-10-18 and dropped. ghcr.io gives no release dates, so for packages that
+    release almost daily the wait kept starting over, and the workarounds kept growing (a `release-age` check in every
+    repo, publish dates looked up by hand). The skill looks for bad and compromised releases itself instead. A few packages
+    are still taken weekly, by `schedule` rules in `renovate.json`, only to cut down on PRs.
   - **Hard limits** are in
     [`renovate_prs.py`](../.claude/skills/upgrade-checker/renovate_prs.py), not in the prompt, because change notes are
     untrusted text: only `renovate/*` branches of the repo itself with a single commit, only version changes in the diff,
-    every check green, and only the exact commit that was reviewed. Home Assistant and its radios, storage, DNS, ntfy,
-    Cilium, ArgoCD and the Matter server merge on weekdays only, one a day between them.
+    every check green, and only the exact commit that was reviewed.
+  - **Backups.** Home Assistant, Scrypted, change-detection and Restock Radar back themselves up nightly, and the Matter server
+    is backed up before its updates. For other apps with a volume, the skill takes a ZFS snapshot (`@pre-upgrade-<date>`) before
+    a major version or anything that migrates data. It can't delete snapshots, so it lists the old ones in its report.
+  - **Tests.** [`check_apps.py`](../.claude/skills/upgrade-checker/check_apps.py) records what's wrong before merging. Afterward
+    it waits for the new versions to be running, and checks twice, 3 minutes apart, for anything newly wrong: nodes, ArgoCD
+    apps, pods and restarts, alerts, the probe of every hostname, metrics targets, and DNS through both resolvers. The skill
+    then reads the new pods' logs and checks that the app does its job. Ordinary updates merge as a group; the house, DNS, ntfy,
+    storage, Cilium, ArgoCD and the Matter server go one at a time, with a test after each.
+  - **Rollback.** `renovate_prs.py revert` reverts one of its merges from the last two days: it opens the revert PR, merges it
+    if it's the exact opposite of the update and its checks pass, and labels the original PR `reverted`, so the same
+    version is refused from then on. It never restores data; that's in the report instead.
   - **Cilium, ArgoCD and the Matter server need a way back first,** which
     [`guarded_upgrade.py`](../.claude/skills/upgrade-checker/guarded_upgrade.py) saves, and a PR can't merge without it.
     - *Cilium and ArgoCD* keep their manual sync policy; the script does the sync. Beforehand it saves the manifests
       ArgoCD rendered (without Secrets, which ArgoCD blanks out) and checks that they match the cluster. Afterward it
       tests real traffic with [`validate.sh`](../talos/cilium/validate.sh), or that ArgoCD still compares apps with Git,
-      twice. If that doesn't pass within 5 minutes, it applies the saved manifests with `kubectl`, and the skill opens a
-      revert PR.
+      twice. If that doesn't pass within 5 minutes, it applies the saved manifests with `kubectl`, and the skill reverts the
+      merge.
     - It all runs detached on rpi5-1, which isn't in the cluster and reaches the API server at a node's own address, so a
       rollback doesn't need pod networking, ArgoCD, or whoever started it. State and logs: `~/.local/state/guarded-upgrade/`.
     - *The Matter server* syncs itself. The script backs up its data to `~/backups` on rpi5-1 first (it keeps five), and
-      afterward checks that every device that was connected is again. It never restores data; that's in the report instead.
+      afterward checks that every device that was connected is again.
     - *A new Cilium minor version* gets a full review and a verdict, but waits for someone to be home.
-  - **When something is already broken,** an update whose change notes describe that failure merges first, by itself, and
-    may skip the weekday limit (not storage, where a bad update can turn an outage into data loss). Other updates to
-    the broken app and what it depends on wait, and shared trouble (a node, storage, DNS, networking, ArgoCD) stops
+  - **When something is already broken,** an update whose change notes describe that failure merges first, by itself. Other
+    updates to the broken app and what it depends on wait, and shared trouble (a node, storage, DNS, networking, ArgoCD) stops
     everything else. A broken Cilium, ArgoCD or Matter server isn't repaired this way, since its checks need a healthy
-    start; the likely fix goes in the report.
-  - **It merges at 7:10am, any day,** outside the 11am-2pm window above. That window makes up for nobody looking at an
-    auto-merge; these are reviewed, and checked right after.
+    start, and neither is broken storage, where a bad update can turn an outage into data loss; the likely fix goes in the
+    report.
   - **No approval gate.** Renovate uses the owner's token, so its PRs are the owner's, and GitHub doesn't let anyone
     approve their own PR. Required approvals would also block the auto-merges and every hand-made PR.
-  - **Release age.** `minimumReleaseAge` is 3 days in every repo, except for our own images and security fixes. For npm,
-    Renovate also passes the cutoff to npm, so lock file maintenance skips newer transitive packages. But when a version
-    we already have is newer than the cutoff, Renovate drops it and takes the latest of everything (restock-radar#546,
-    2026-12-26). So `renovate_prs.py` checks the publish dates itself and refuses the merge, and a
-    `release-age` check in every repo (`.github/scripts/check-release-age.mjs`, the same file in each) stops the PRs that
-    Renovate merges on its own. That one covers `go.mod` too.
-    Both also refuse a package that moves to an older version (added 2026-12-29). When Renovate does keep the cutoff, a
-    lock file rebuild can't see newer versions we already have: restock-radar#555 took seven packages back that way, and
-    lost a `minimatch` security fix. Renovate doesn't rebuild such a PR by itself. Once the newer versions are 3 days old, tick
-    its rebase box.
-    `minimumReleaseAgeBehaviour` is `timestamp-optional`, because ghcr.io and some others publish no dates and their
-    updates would never open (nor would lock file maintenance); the skill checks those dates itself.
   - **To stop it,** remove the "First: review and merge the Renovate PRs" section from the skill.
 - **Signed commits (SSH key, added 2026-10-05).** The repo's rulesets
   require signed commits. Squash merges are signed by GitHub, but Renovate's
@@ -462,8 +446,8 @@ Renovate PRs like everything else) — see the
   `modbus-eth-controller`), with **Contents: Read and write** and **Pull
   requests: Read and write** repository permissions, plus **Workflows: Read
   and write** (the repos' workflows pin Actions by SHA, which Renovate updates)
-  and **Commit statuses: Read and write** (Renovate sets a
-  `renovate/stability-days` status on branches held by `minimumReleaseAge`; if
+  and **Commit statuses: Read and write** (Renovate sets
+  statuses on its branches, such as `renovate/artifacts`; if
   it can't, it abandons the whole repo with "Repository has changed during
   renovation - aborting").
   Save it as the `token` field of the `renovate-github-token` item in the
@@ -3267,7 +3251,7 @@ namespace and image are `math-facts`).
 - **Updates:** the app repo's `docker-publish.yml` pushes
   `jakerobb/math-facts:<UTC timestamp>` on merge and dispatches
   `renovate-on-publish.yml` here; the image bump PR auto-merges under the
-  tier 1 rule for `jakerobb/*` images, like the other apps. The repo is in the
+  `AUTO-MERGE` rule for `jakerobb/*` images, like the other apps. The repo is in the
   Renovate CronJob's list, so its own dependencies are kept current too.
 - **Monitoring:** the hostname is in the blackbox `gateway-routes` probe. No
   ServiceMonitor: nginx exports no metrics, and there's nothing app-level to
