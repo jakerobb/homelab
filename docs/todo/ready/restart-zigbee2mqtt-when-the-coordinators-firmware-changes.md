@@ -1,5 +1,7 @@
 # Restart Zigbee2MQTT when the coordinator's firmware changes
 
+**Priority:** high
+
 The Zigbee coordinator (SLZB-06p10U, `192.168.102.4`) updates its Zigbee radio firmware by itself, and seems to lose its
 network settings each time. Zigbee is then down until Zigbee2MQTT restarts and restores them from its backup. Today the
 [watchdog](../../zigbee-coordinator-watchdog.md) does that restart, but only after 25 to 35 minutes of silence, and commands

@@ -1,7 +1,7 @@
 # NAS purchase: DIY build
 
 The TrueNAS/HexOS VM on the MS-A2 is temporary; the plan is a dedicated rack NAS (see
-[Hardware](../../todo/hardware/README.md)). This document is the **build-it-yourself** option: a full parts list with
+[Hardware](../../todo/hardware/)). This document is the **build-it-yourself** option: a full parts list with
 prices, captured on 2026-10-12, for a TrueNAS box that fits the rack's depth limit (≤480 mm), keeps iSCSI PVs on a
 mirrored NVMe pool, and adds ECC, IPMI and dual SFP+.
 

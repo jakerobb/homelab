@@ -291,7 +291,7 @@ Power the VM off but **keep it** for a week as a rollback. Then:
 - Update the read-only-volume checks in [`troubleshooting.md`](troubleshooting.md) and
   [`proxmox-os-updates.md`](proxmox-os-updates.md), which loop over `for n in 34 35`, to `36 35`. Update the node
   counts and tables in `talos/README.md` (including the NIC-speed table), `overview.md`, the rolling-node-change
-  skill's "All 7 nodes" and the [Hardware](todo/hardware/README.md) entry.
+  skill's "All 7 nodes" and the [Hardware](todo/hardware/) entry.
 
 ### Restarting a wedged VM
 
@@ -776,8 +776,8 @@ for n in 31 34 35 36; do echo "$n:"; talosctl -n 192.168.102.$n dmesg | grep -E 
 - Terraform: `hexos.tf` `dedicated = 32768` and `talos-worker.tf` `dedicated = 24576`, with rewritten comments
   (done on the `fix-nas-outage-standby-deadline` branch). It's a no-op apply, since 3.7 already set both values live;
   check that the `proxmox` plan on the PR shows no changes.
-- `todo/HARDWARE.md` (now [`todo/hardware/`](todo/hardware/README.md)): delete the done UMA, RAM and Studio items. Add a
-  completion note to [`todo/done/`](todo/done/README.md).
+- `todo/HARDWARE.md` (now [`todo/hardware/`](todo/hardware/)): delete the done UMA, RAM and Studio items. Add a
+  completion note to [`todo/done/`](todo/done/).
 - `todo/DONE.md`: the retired "HexOS iSCSI target out of command memory" entry mentions "another RAM increase" only as
   a fallback; note that SCST's limits are now the 32 GiB ones.
 - Update `docs/overview.md`, `docs/proxmox-os-updates.md` (the "29.1 GiB usable" arithmetic) and `talos/README.md`

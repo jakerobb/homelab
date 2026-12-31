@@ -41,4 +41,4 @@ Consequences worth knowing:
   receiver on 2026-09-25 until a second large node joined (removed 2026-10-06; see "Jump box swap" above).
 - In hindsight, sizing requests at the 7-day *peak* overshot. p95 is the usual basis, with limits or headroom
   covering spikes. The biggest overshoots are per-node DaemonSets sized for mbp (otel-agent 384Mi and cilium-envoy
-  128Mi on every node) and the apiserver at 1536Mi. Trimming them is deferred (see [Future](../future/README.md)).
+  128Mi on every node) and the apiserver at 1536Mi. Trimming them is deferred (see [Future](../future/)).

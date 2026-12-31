@@ -11,4 +11,4 @@ diff of the rendered chart against the live resources showed only Argo's trackin
 `sh.helm.release.v1.argocd.*` Secrets were then deleted (never `helm uninstall`). Renovate now tracks `targetRevision` through
 its built-in Argo manager, and the custom manager that watched the README was removed. Same day, the `argocd` CLI (v3.5.5, to
 match the server) was installed on rpi5-1. Details: [`../../../argocd/README.md`](../../../argocd/README.md#upgrading-argocd-itself).
-Automated sync is parked in [Future](../future/README.md).
+Automated sync is parked in [Future](../future/).

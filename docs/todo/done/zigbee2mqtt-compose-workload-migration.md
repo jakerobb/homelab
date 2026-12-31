@@ -12,4 +12,4 @@ Zigbee2MQTT's `write()` persists env overrides into the config file. Zigbee2MQTT
 needed no change, since it only talks to MQTT. The web UI is behind Authelia forward-auth at `zigbee.jakerobb.org`.
 `configuration.yaml` (with the device names) now lives only on the PVC and no longer in git. Details and the cutover
 steps: [`../../../argocd/README.md`](../../../argocd/README.md#zigbee2mqtt-migrated-from-docker-compose-2026-10-01). The old data on
-rpi5-1 is deleted on a schedule, see [Future](../future/README.md).
+rpi5-1 is deleted on a schedule, see [Future](../future/).

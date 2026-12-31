@@ -1,6 +1,8 @@
 # Gate the jump-box Terraform jobs with an Environment
 
-Part of [Security hardening (from the 2026-10-04 review)](README.md).
+**Priority:** medium
+
+From the [2026-10-04 security review](security-areas-the-2026-10-04-review-didnt-cover.md).
 
 Deferred 2026-10-04. The Terraform plan and apply jobs run on rpi5-1, which holds Terraform's SOPS age key, for any PR
 from a branch in this repo. Renovate's token now has the Workflows permission, so a stolen token could push a branch

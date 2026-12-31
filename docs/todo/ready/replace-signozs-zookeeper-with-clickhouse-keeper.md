@@ -1,5 +1,7 @@
 # Replace SigNoz's ZooKeeper with ClickHouse Keeper
 
+**Priority:** low
+
 ClickHouse's replicated tables keep their coordination state in ZooKeeper (`signoz-zookeeper-0`: a JVM using ~440Mi,
 on an 8Gi `hexos-iscsi` PVC). Since chart 1.0.0 the chart's default is ClickHouse Keeper, which ships with ClickHouse,
 is lighter, and is what upstream now tests against. We kept ZooKeeper for the 1.0 upgrade on purpose

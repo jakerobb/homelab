@@ -1,6 +1,8 @@
 # Make the four repos' rulesets agree
 
-Part of [Go apps: loose ends from the 2026-10-09 CI and Renovate work](README.md).
+**Priority:** medium
+
+A loose end from the 2026-10-09 [shared CI and Renovate work on the four Go apps](../done/go-apps-shared-ci-required-checks-and-renovate-coverage.md).
 
 They drifted while being set up. restock-radar, nut-relay and truenas-exporter each have one `main` ruleset (deletion,
 force-push, signatures, PR and checks, no bypass). modbus has two: `main integrity` (no bypass) and `main pr` (the app

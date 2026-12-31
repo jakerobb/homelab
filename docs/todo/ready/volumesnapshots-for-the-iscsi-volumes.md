@@ -1,5 +1,7 @@
 # VolumeSnapshots for the iSCSI volumes
 
+**Priority:** medium
+
 Nothing here can take a VolumeSnapshot today. The external-snapshotter CRDs are installed
 ([`../../../manifests/external-snapshotter`](../../../manifests/external-snapshotter)) but not the snapshot-controller or its
 validating webhook (`argocd/README.md`, "external-snapshotter CRDs"), there's no `VolumeSnapshotClass`, and

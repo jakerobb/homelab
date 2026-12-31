@@ -1,5 +1,7 @@
 # Move the remaining hand-applied CRDs under ArgoCD
 
+**Priority:** medium
+
 kube-prometheus-stack's CRDs have been ArgoCD-managed since 2026-10-02, using `ServerSideApply=true` plus the
 `argocd.argoproj.io/compare-options: ServerSideDiff=true` annotation on the Application (no `Replace`). See the
 `crds.enabled` bullet in [`../../../argocd/README.md`](../../../argocd/README.md) for why both settings matter and the retest that proved

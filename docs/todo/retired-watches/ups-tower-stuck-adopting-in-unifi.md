@@ -1,5 +1,24 @@
 # UPS Tower stuck "Adopting" in UniFi
 
+**Retired 2026-12-31**, after more than three months without a recurrence. The UPS was last stuck on 2026-09-20.
+
+- **On firmware 1.6.4** (2026-09-20 to about 2026-11-06): no recurrence in about 47 days.
+- **On firmware 1.6.9.468** (since about 2026-11-06): up for 55 days without a reboot. It last booted on 2026-11-06, the day
+  after 1.6.9 came out, so that was probably the update being installed.
+- **One false alarm:** it was offline from 2026-12-05 to 12-06 because it was plugged into a switch port on the wrong VLAN.
+
+We don't know which change fixed it. We did a factory reset, re-adopted it and installed 1.6.4 all at once, and other people
+still reported UPSes dropping offline on 1.6.4. [UniFi UPS 1.6.9](https://community.ui.com/releases/UniFi-UPS-1-6-9/6165af45-2420-4c7a-8071-80b17a9b5ccb)
+fixed one cause, where a UPS with a static IP could stop talking to UniFi Network, but its thread has a few newer reports
+of UPS 2Us going offline. Our original report is in the
+[1.6.4 thread](https://community.ui.com/releases/UniFi-UPS-1-6-4/3170942e-7d0e-48b6-81c0-a8bb5d3edd78).
+
+**If it comes back:** check the switch port and its VLAN first. Then hold the UPS's reset button for 10 seconds and re-adopt
+it, which others report doesn't cut power to the outlets. Move this file back to [Watching](../watching/) and
+note the firmware version.
+
+The entry as it was while we were watching:
+
 **Why:** the UniFi UPS Tower (shown as "Office UPS" in unpoller, `192.168.0.9`, MAC `1c:0b:8b:3a:6b:ff`) periodically 
 got stuck in the controller's "Adopting" state, a known UniFi UPS firmware bug. It keeps powering the outlets the whole 
 time; only management is lost, so nothing visibly breaks. It was fixed on 2026-09-20 by a factory reset, re-adopt and an

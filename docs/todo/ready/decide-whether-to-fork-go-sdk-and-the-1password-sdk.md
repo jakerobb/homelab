@@ -1,5 +1,7 @@
 # Decide whether to fork go-sdk and the 1Password SDK
 
+**Priority:** low
+
 **Due since 2026-12-01.** Neither upstream has moved since our 2026-10-07 replies:
 [extism/go-sdk#102](https://github.com/extism/go-sdk/issues/102),
 [onepassword-sdk-go#288](https://github.com/1Password/onepassword-sdk-go/issues/288) and

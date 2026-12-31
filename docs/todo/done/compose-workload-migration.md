@@ -8,8 +8,8 @@ containers remain on rpi5-1 on purpose:
 - **`telegraf` and `vector`** stay as collectors only; both ship to SigNoz (see
   [Compose observability stack retired](compose-observability-stack-retired.md)).
 - **`nut-upsd`** needs USB access to the CyberPower UPS, so it stays until the hardware plan in
-  [Hardware](../hardware/README.md) moves that Pi into the cluster. Its relay and web UI were replaced by nut-exporter.
-- **`unbound`** runs in both places by design (see [Hardware](../hardware/README.md)); the in-cluster copy has been live since
+  [Hardware](../hardware/) moves that Pi into the cluster. Its relay and web UI were replaced by nut-exporter.
+- **`unbound`** runs in both places by design (see [Hardware](../hardware/)); the in-cluster copy has been live since
   2026-09-29.
 
 Config ownership was decided per service before each move: an app that rewrites its own config can't save UI changes to

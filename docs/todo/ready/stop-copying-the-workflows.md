@@ -1,6 +1,8 @@
 # Stop copying the workflows
 
-Part of [Go apps: loose ends from the 2026-10-09 CI and Renovate work](README.md).
+**Priority:** medium
+
+A loose end from the 2026-10-09 [shared CI and Renovate work on the four Go apps](../done/go-apps-shared-ci-required-checks-and-renovate-coverage.md).
 
 `ci.yml` and `docker-publish.yml` are now copies in four repos, kept in sync by hand, and the last round showed how easily
 they drift. A reusable workflow in one repo (called with the image name and whether there's a UI) would turn the

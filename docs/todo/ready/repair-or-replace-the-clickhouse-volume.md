@@ -1,5 +1,7 @@
 # Repair or replace the ClickHouse volume
 
+**Priority:** high
+
 **Found 2026-12-13** by the daily upgrade checker. SigNoz's ClickHouse volume
 (`signoz/data-volumeclaim-template-chi-signoz-clickhouse-cluster-0-0-0`, zvol
 `data/k8s-iscsi/pvc-c096ffa2-431f-44eb-9bbb-5ffa648f649e`, 30Gi) has carried an ext4 error flag since the October SCST

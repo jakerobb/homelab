@@ -1,6 +1,6 @@
 # Unpoller (Compose workload migration)
 
-**Done (2026-09-28).** The first service moved under the plan in [Ready](../ready/README.md) (ntfy went earlier, on its own).
+**Done (2026-09-28).** The first service moved under the plan in [Ready](../ready/) (ntfy went earlier, on its own).
 Unpoller now runs in the cluster and exports Prometheus metrics instead of writing to InfluxDB's `unifi` bucket.
 SigNoz federates `{job="unpoller"}` for long-term history. It's stateless and has no UI, so there's no PVC and no
 Authelia rule. The InfluxDB history was not migrated. Details:

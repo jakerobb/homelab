@@ -1,5 +1,7 @@
 # Resilience follow-ups from the 2026-10-18 audit
 
+**Priority:** low
+
 Found while checking what the alerts and the cluster's history show. The alerts bundle that came out of it is in
 [Platform alerts](../done/platform-alerts-certificate-expiry-flapping-containers.md); these are what's left.
 

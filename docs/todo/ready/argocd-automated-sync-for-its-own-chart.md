@@ -1,5 +1,7 @@
 # ArgoCD automated sync for its own chart
 
+**Priority:** low
+
 **Unblocked (2026-12-02):** the wait was for a few ArgoCD upgrades going cleanly through the manual sync (adopted
 2026-10-18; see "Upgrading ArgoCD itself" in [`../../../argocd/README.md`](../../../argocd/README.md#upgrading-argocd-itself)). Many
 argo-cd chart bumps have merged since (10.11.x to 10.20.2), and Argo is Synced and Healthy on v3.6.3; confirm that none
