@@ -2093,6 +2093,11 @@ The first service moved under the "Compose workload migration" plan in
   versions in the Compose Grafana, which stopped getting data with this
   migration. They're PromQL, because federation delivers every series as an
   untyped gauge and SigNoz's query builder only offers `rate` on counters.
+- **Alert on stale data.** When a poll fails, unpoller keeps serving its last
+  good snapshot, so `up` and `absent()` on a device metric don't notice.
+  `UnpollerDataStale`
+  ([`prometheusrule.yaml`](../manifests/unpoller/prometheusrule.yaml)) watches
+  the snapshot's age instead.
 
 ## nut-exporter (replaced Compose's NUT relay and web UI, 2026-09-29)
 
