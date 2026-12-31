@@ -1,5 +1,7 @@
 # Secrets rotation (external systems)
 
+**Priority:** medium
+
 The goal is peace of mind and following best practice, not a compliance regime. Nothing has ever been rotated, and
 there's no inventory. The scope is deliberately narrow: credentials issued by an *external* system (a provider's API
 token, a service account), because those are the ones that grant access beyond this cluster and that a leak would

@@ -157,22 +157,16 @@ nav:
       - Proxmox: terraform/proxmox/README.md
       - Cloudflare: terraform/cloudflare/README.md
       - SigNoz: terraform/signoz/README.md
-  # Each todo directory lists its items itself: hooks/repo_docs.py fills in
-  # every section whose first entry is a docs/todo/<dir>/README.md Overview.
+  # A trailing slash means "every Markdown file in this directory":
+  # hooks/repo_docs.py expands it.
   - To do:
       - Overview: docs/todo/README.md
-      - Ready:
-          - Overview: docs/todo/ready/README.md
-      - Future:
-          - Overview: docs/todo/future/README.md
-      - Watching:
-          - Overview: docs/todo/watching/README.md
-      - Retired watches:
-          - Overview: docs/todo/retired-watches/README.md
-      - Hardware:
-          - Overview: docs/todo/hardware/README.md
-      - Done:
-          - Overview: docs/todo/done/README.md
+      - Ready: docs/todo/ready/
+      - Future: docs/todo/future/
+      - Watching: docs/todo/watching/
+      - Retired watches: docs/todo/retired-watches/
+      - Hardware: docs/todo/hardware/
+      - Done: docs/todo/done/
   - Plans:
       - NAS purchase:
           - Overview: docs/plans/nas-purchase/README.md

@@ -1,5 +1,7 @@
 # Aggregation switch
 
+**Status:** future acquisition
+
 A UniFi USW-Pro-Aggregation, providing more SFP+ ports as well as some SFP28, which can provide 25GbE connectivity to the
 Garage Mahal once we build that.
 

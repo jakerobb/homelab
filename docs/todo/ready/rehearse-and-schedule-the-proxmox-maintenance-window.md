@@ -1,5 +1,7 @@
 # Rehearse and schedule the Proxmox maintenance window
 
+**Priority:** high
+
 [`proxmox-maintenance.py`](../../../scripts/proxmox-maintenance/proxmox-maintenance.py) and its skill are written, but have only run
 against a simulation and in dry runs. See [Proxmox maintenance window](../../proxmox-maintenance-window.md).
 
@@ -17,4 +19,4 @@ against a simulation and in dry runs. See [Proxmox maintenance window](../../pro
    > `git -C /Users/jakerobb/dev/homelab show origin/main:.claude/skills/proxmox-maintenance/SKILL.md`, and follow it exactly.
    > This is a scheduled run. If you can't read the file, stop and report that; don't improvise.
 
-6. After the first real scheduled window, move this to [done](../done/README.md).
+6. After the first real scheduled window, move this to [done](../done/).

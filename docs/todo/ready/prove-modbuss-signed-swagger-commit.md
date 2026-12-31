@@ -1,6 +1,8 @@
 # Prove modbus's signed Swagger commit
 
-Part of [Go apps: loose ends from the 2026-10-09 CI and Renovate work](README.md).
+**Priority:** medium
+
+A loose end from the 2026-10-09 [shared CI and Renovate work on the four Go apps](../done/go-apps-shared-ci-required-checks-and-renovate-coverage.md).
 
 The publish workflow regenerates Swagger docs and commits them back to `main` with the `jakerobb-apps-bot` GitHub App's
 token, through the GraphQL `createCommitOnBranch` call, so GitHub signs it. The app bypasses `main pr` and not

@@ -24,6 +24,6 @@ When either repo answers:
   remove `manifests/eso-restarter/` and the alert text), and delete this item.
 - **Meanwhile:** `manifests/eso-restarter/` restarts ESO automatically on the wedge signature, and the daily check in
   [Watching](../watching/eso-1password-wedged-client.md) tells us when it fires. After the first real wedge, review how the detection and notices behaved and
-  note the outcome in [Done](../done/README.md).
+  note the outcome in [Done](../done/).
 - **Fork decision:** due since 2026-12-01; now in Ready as
   [Decide whether to fork go-sdk and the 1Password SDK](../ready/decide-whether-to-fork-go-sdk-and-the-1password-sdk.md).

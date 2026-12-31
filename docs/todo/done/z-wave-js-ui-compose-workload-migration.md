@@ -11,4 +11,4 @@ Authelia forward-auth at `zwave.jakerobb.org`, and the WebSocket server Home Ass
 `192.168.102.132` (`zwave-ws.jakerobb.org`), unauthenticated and LAN-only as before. Home Assistant was repointed, and
 toggling a Z-Wave outlet from it confirmed the full path, including a secure command. Details and the cutover steps:
 [`../../../argocd/README.md`](../../../argocd/README.md#zwave-js-ui-migrated-from-docker-compose-2026-10-01). The old store on
-rpi5-1 is deleted on a schedule, see [Future](../future/README.md).
+rpi5-1 is deleted on a schedule, see [Future](../future/).

@@ -19,4 +19,4 @@ Apple TVs, HEOS, Lutron, ESPHome, UniFi Protect and the Denon all came back, and
 URL. A porch-light motion automation that looked broken was a pre-existing condition problem: the doorbell's own "Is dark"
 sensor flips to light on motion, so the automation's first check failed (not a migration issue). Details and the cutover
 steps: [`../../../argocd/README.md`](../../../argocd/README.md#homeassistant-migrated-from-docker-compose-2026-10-01). Cleanup of the old
-directory and the repo's Compose copy is scheduled in [Future](../future/README.md).
+directory and the repo's Compose copy is scheduled in [Future](../future/).

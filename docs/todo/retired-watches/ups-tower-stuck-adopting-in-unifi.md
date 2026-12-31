@@ -14,7 +14,7 @@ of UPS 2Us going offline. Our original report is in the
 [1.6.4 thread](https://community.ui.com/releases/UniFi-UPS-1-6-4/3170942e-7d0e-48b6-81c0-a8bb5d3edd78).
 
 **If it comes back:** check the switch port and its VLAN first. Then hold the UPS's reset button for 10 seconds and re-adopt
-it, which others report doesn't cut power to the outlets. Move this file back to [Watching](../watching/README.md) and
+it, which others report doesn't cut power to the outlets. Move this file back to [Watching](../watching/) and
 note the firmware version.
 
 The entry as it was while we were watching:

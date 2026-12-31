@@ -1,5 +1,7 @@
 # Remove Multus and the Studio's Security VLAN NIC
 
+**Priority:** high
+
 They existed only to put Keystone on the Security VLAN. It now has a LoadBalancer address on the Server VLAN instead (see
 [Moving Keystone off Multus](../../../argocd/README.md#moving-keystone-off-multus)), and nothing else uses them. Do this
 once Keystone has run at the new address for a few days, including a move to `talos-worker-1` and back.

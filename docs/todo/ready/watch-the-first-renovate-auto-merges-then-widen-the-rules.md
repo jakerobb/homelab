@@ -1,5 +1,7 @@
 # Watch the first Renovate auto-merges, then widen the rules
 
+**Priority:** low
+
 The tier-1 `AUTO-MERGE` rules in [`../../../renovate.json`](../../../renovate.json) (our own app images, GitHub Actions patch/digest, the
 `renovate/renovate` image, patch bumps of Glance/Headlamp/Radar) are merged by the CronJob's 11:30am, 12:30pm and 1:30pm weekday runs
 ([`../../../manifests/renovate/cronjob.yaml`](../../../manifests/renovate/cronjob.yaml)).

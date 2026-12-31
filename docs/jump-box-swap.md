@@ -6,7 +6,7 @@ added while doing it (the temporary-address swap, the MAC filter, the HAT swap, 
 steps below.
 
 This is the execution plan for the swap described in
-[Hardware](todo/hardware/README.md). The idea: the 1TB SSD that holds
+[Hardware](todo/hardware/). The idea: the 1TB SSD that holds
 rpi5-1's OS and data moves to a new 4GB Raspberry Pi 5, which then *is* rpi5-1
 (same hostname, same SSH host keys, same `.2` address, same cron jobs, same
 secrets). The old 16GB Pi gets a fresh 256GB SSD with Talos and joins the
@@ -461,7 +461,7 @@ entirely on the cluster Unbound and whatever the clients cached.
 
 The UPS stays with the *jump box* for now, with Compose's `nut-upsd` still
 doing the job, so there's no monitoring gap beyond the swap itself. That's a
-deliberate change from [Hardware](todo/hardware/README.md), which moves the UPS to the worker
+deliberate change from [Hardware](todo/hardware/), which moves the UPS to the worker
 and runs `nut-upsd` in the cluster. Do that later as its own change, once the
 worker has been stable for a while (see "After the swap").
 

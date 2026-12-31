@@ -20,7 +20,7 @@ ClusterSecretStore are Ready (the `grep -v True` prints nothing), and the ESO po
 **Trouble:** a wedge event in the log, or any ExternalSecret not Ready. Report when it happened, whether ESO recovered on its
 own, and what the ntfy messages said (the restarter posts a "restarting" notice and an "ESO is back" update to
 `homelab-alerts`). Then do the review the [Future item](../future/eso-1password-wedged-client-fix.md) asks for: did the detection and the notices behave, and record the
-outcome in [Done](../done/README.md). If the restarter itself failed (its Jobs show `Failed`), that is worse than the wedge.
+outcome in [Done](../done/). If the restarter itself failed (its Jobs show `Failed`), that is worse than the wedge.
 
 **Retire when:** the upstream fix is in the running ESO version and `manifests/eso-restarter/` is removed (the Future
 item says how).

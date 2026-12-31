@@ -1,5 +1,7 @@
 # Back up the Matter server volume, then replace it
 
+**Priority:** high
+
 **Found 2026-12-22** by the daily upgrade checker. The Matter server's volume (`matter-server/matter-server-data`, zvol
 `data/k8s-iscsi/pvc-ec8f008a-787b-4515-abbc-5ca3625d9218`, 1Gi, 3.7 MB used) has an ext4 error flag, and nothing backs it
 up on a schedule. It holds the Matter fabric, including its private keys: losing it means re-commissioning every Matter

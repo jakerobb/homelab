@@ -21,11 +21,10 @@ skills/<name>/, though every other hidden directory is skipped. MkDocs drops
 their YAML frontmatter.
 
 It also fills in the nav for the todo directories, so a new item doesn't need
-a hand-written nav entry. In mkdocs.yml, a nav section whose first entry is
-`Overview: docs/todo/<dir>/README.md` gets one entry per Markdown file in that
-directory: first the files the README links to, in the README's order and
-with its link text as the title, then any other files, by title, using each
-file's first `# ` heading.
+a hand-written nav entry. A nav entry in mkdocs.yml that points at a directory,
+like `Ready: docs/todo/ready/`, becomes a section with one page per Markdown
+file in it, titled by the file's first `# ` heading. See _sort_key for the
+order.
 """
 
 import os
@@ -47,8 +46,15 @@ SKIP_FILES = {"CLAUDE.md"}
 # Claude skills, published at skills/<name>/ (see on_files).
 SKILLS_DIR = os.path.join(".claude", "skills")
 
-# Nav sections filled in from their directory (see on_config).
-AUTO_NAV_ROOT = "docs/todo/"
+# How ready/ items are ordered in the nav, from their `**Priority:**` line.
+PRIORITIES = {"high": 0, "medium": 1, "low": 2}
+PRIORITY = re.compile(r"^\*\*Priority:\*\* (\w+)", re.MULTILINE)
+
+# Finished items are ordered by date: the one in the heading, or else the first
+# one after "**Done" or "**Retired".
+DATED_DIRS = {"done", "retired-watches"}
+HEADING_DATE = re.compile(r"\A# .*?(\d{4}-\d{2}-\d{2})")
+DONE_DATE = re.compile(r"^\*\*(?:Done|Retired)\b.*?(\d{4}-\d{2}-\d{2})", re.MULTILINE)
 
 INLINE_LINK = re.compile(r"(\]\()(<[^>]+>|[^)\s]+)")
 REF_LINK = re.compile(r"^(\s{0,3}\[[^\]]+\]:\s*)(\S+)", re.MULTILINE)
@@ -67,56 +73,58 @@ def _repo_markdown():
                 yield os.path.relpath(os.path.join(dirpath, name), REPO_ROOT)
 
 
-def _heading(path):
-    with open(os.path.join(REPO_ROOT, path), encoding="utf-8") as f:
-        for line in f:
-            if line.startswith("# "):
-                return line[2:].strip()
-    return posixpath.splitext(posixpath.basename(path))[0]
+def _title(path, text):
+    m = re.search(r"^# (.+)", text, re.MULTILINE)
+    return m.group(1).strip() if m else posixpath.splitext(posixpath.basename(path))[0]
 
 
-def _dir_entries(readme):
-    """Nav entries for the Markdown files beside `readme`, README order first."""
-    folder = posixpath.dirname(readme)
-    names = sorted(
-        n for n in os.listdir(os.path.join(REPO_ROOT, folder))
-        if n.endswith(".md") and n != "README.md"
-    )
-    with open(os.path.join(REPO_ROOT, readme), encoding="utf-8") as f:
-        text = f.read()
-    entries, seen = [], set()
-    for m in re.finditer(r"\[([^\]]+)\]\(([^)#\s]+)\)", text):
-        title, target = m.group(1), m.group(2)
-        if target in names and target not in seen:
-            seen.add(target)
-            entries.append({title: posixpath.join(folder, target)})
-    rest = [posixpath.join(folder, n) for n in names if n not in seen]
-    entries += sorted(({_heading(p): p} for p in rest), key=lambda e: next(iter(e)).lower())
-    return entries
+def _sort_key(folder, title, text):
+    """By title, after priority (unranked last) or date (newest first, undated last)."""
+    if folder in DATED_DIRS:
+        m = HEADING_DATE.search(text) or DONE_DATE.search(text)
+        rank = -int(m.group(1).replace("-", "")) if m else 0
+    else:
+        m = PRIORITY.search(text)
+        rank = PRIORITIES.get(m.group(1).lower(), len(PRIORITIES)) if m else len(PRIORITIES)
+    return rank, title.lower()
+
+
+def _dir_entries(folder):
+    """Nav entries for the Markdown files in `folder` (repo-relative)."""
+    root = os.path.join(REPO_ROOT, folder)
+    if not os.path.isdir(root):  # Git drops a directory once its last item moves out.
+        return []
+    found = []
+    for name in os.listdir(root):
+        if name.endswith(".md"):
+            path = posixpath.join(folder, name)
+            with open(os.path.join(root, name), encoding="utf-8") as f:
+                text = f.read()
+            title = _title(path, text)
+            found.append((_sort_key(posixpath.basename(folder), title, text), {title: path}))
+    return [entry for _, entry in sorted(found, key=lambda e: e[0])]
 
 
 def _fill_nav(items):
+    filled = []
     for item in items:
-        if not isinstance(item, dict):
-            continue
-        for children in item.values():
-            if not isinstance(children, list):
+        if isinstance(item, dict):
+            item = {
+                title: _fill_nav(value) if isinstance(value, list)
+                else _dir_entries(value.rstrip("/")) if value.endswith("/") and not SCHEME.match(value)
+                else value
+                for title, value in item.items()
+            }
+            # A section with nothing in it is left out.
+            item = {title: value for title, value in item.items() if value}
+            if not item:
                 continue
-            first = children[0] if children else None
-            overview = first.get("Overview") if isinstance(first, dict) else None
-            if (
-                isinstance(overview, str)
-                and overview.startswith(AUTO_NAV_ROOT)
-                and overview.endswith("/README.md")
-                and overview != AUTO_NAV_ROOT + "README.md"
-            ):
-                children[1:] = _dir_entries(overview)
-            else:
-                _fill_nav(children)
+        filled.append(item)
+    return filled
 
 
 def on_config(config):
-    _fill_nav(config["nav"] or [])
+    config["nav"] = _fill_nav(config["nav"] or [])
     return config
 
 

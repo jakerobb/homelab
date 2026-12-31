@@ -1,5 +1,7 @@
 # Dual-stack cluster (IPv4 + IPv6)
 
+**Priority:** medium
+
 The cluster is IPv4-only: pods (`10.244.0.0/16`), Services and the Cilium LB pool (`192.168.102.128/26`) have no
 IPv6, and the nodes have no IPv6 addresses. That was fine until the in-cluster Unbound
 ([`../../../argocd/README.md`](../../../argocd/README.md#unbound-in-cluster-copy-deployed-2026-09-29)) needed an IPv6 address to

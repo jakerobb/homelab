@@ -1,5 +1,7 @@
 # Keep the Pi 5 NIC mitigation on the Pis
 
+**Priority:** high
+
 **Found 2026-12-16** by the daily upgrade checker. The `rpi5-nic-mitigation` DaemonSet
 ([`talos/patches/control-plane/nic-watchdog-mitigation.yaml`](../../../talos/patches/control-plane/nic-watchdog-mitigation.yaml))
 selects `kubernetes.io/arch: arm64`, on the assumption (in its comment and in

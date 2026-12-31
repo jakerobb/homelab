@@ -299,12 +299,9 @@ grep '^KUBE_VERSION' scripts/ci/render-manifests.py
 
 ## Todo items
 
-Finally, review the future items: docs/todo/future/, one file per item, most of them listed in its README.md. Every item gets a real
-look; do not triage by title or by date alone.
+Finally, review the future items: docs/todo/future/, one file per item. Every item gets a real look; do not triage by title or by date alone.
 
-- **Read every item file in the directory in full**, not just the ones the README lists: an item can be missing from the
-  list. If any output shows a "truncated" marker, re-read that
-  file in chunks. In the report, state how many items you reviewed, and list any you could not read.
+- **Read every item file in the directory in full.** If any output shows a "truncated" marker, re-read that file in chunks. In the report, state how many items you reviewed, and list any you could not read.
 - **Items with a date** ("on or after YYYY-MM-DD"): unblocked if the date has passed and nothing in the item's own
   conditions says otherwise.
 - **Items waiting on something upstream** (a GitHub issue, PR, or release, e.g. external-secrets#6941, onepassword-sdk-go#288,
@@ -318,10 +315,9 @@ look; do not triage by title or by date alone.
   condition has changed.
 
 Move unblocked items to docs/todo/ready/ (done items to docs/todo/done/), and tell me exactly what you moved and why.
-Moving an item means `git mv` of its file, then moving its line from the old directory's README.md list to the new
-one's (ready/ is in rough priority order, so place it accordingly; done/ has the newest at the top; if the item wasn't
-listed, add a line for it), and fixing relative links that point at it. Don't edit `docs-site/mkdocs.yml`: the docs
-site builds each todo directory's nav from its files and README list. Separately, list any upstream activity worth my attention on items that stay in future/.
+Moving an item means `git mv` of its file and fixing relative links that point at it. In ready/, also add a `**Priority:** high`,
+`medium` or `low` line under the title; in done/, a `**Done (YYYY-MM-DD).**` note. There's no index to update: the docs site
+builds each todo directory's nav from its files. Separately, list any upstream activity worth my attention on items that stay in future/.
 
 Then run the watching items: docs/todo/watching/, the fixed problems we're watching for a recurrence, one file per
 entry. Every entry gets its check run, every time, with no sampling and no skipping entries that were fine yesterday.

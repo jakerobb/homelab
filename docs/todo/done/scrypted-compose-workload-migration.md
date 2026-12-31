@@ -11,4 +11,4 @@ live view wouldn't load, because its UniFi encoding was set to Enhanced (H.265, 
 passes the stream through (`-vcodec copy`) rather than transcoding it. Setting the camera's encoding to Standard in
 Protect fixed it within seconds. It's unclear whether it worked on the Pi, which was never checked before the move. Details and the cutover steps:
 [`../../../argocd/README.md`](../../../argocd/README.md#scrypted-migrated-from-docker-compose-2026-10-01). The old data on rpi5-1 is
-deleted on a schedule, see [Future](../future/README.md).
+deleted on a schedule, see [Future](../future/).

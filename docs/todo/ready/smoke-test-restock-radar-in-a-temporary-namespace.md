@@ -1,6 +1,8 @@
 # Smoke-test restock-radar in a temporary namespace
 
-Part of [Go apps: loose ends from the 2026-10-09 CI and Renovate work](README.md).
+**Priority:** medium
+
+A loose end from the 2026-10-09 [shared CI and Renovate work on the four Go apps](../done/go-apps-shared-ci-required-checks-and-renovate-coverage.md).
 
 Nothing checks that a restock-radar image starts before it ships: CI builds it, `docker-publish.yml` pushes it, and
 Renovate's auto-merge deploys it, with only the readiness probe and `progressDeadlineSeconds` to catch a bad one (and

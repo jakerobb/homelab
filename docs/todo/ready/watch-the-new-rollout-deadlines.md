@@ -1,5 +1,7 @@
 # Watch the new rollout deadlines
 
+**Priority:** low
+
 The readiness probes, the cluster-wide 180s deadline policy and the tightened startup budgets are all live (see
 [Readiness probes everywhere we can](../done/readiness-probes-and-a-cluster-wide-progress-deadline.md)). What's left is watching them on real rollouts:
 

@@ -14,4 +14,4 @@ available from the pod, which is why `/run/dbus` is gone; use the Home Assistant
 ecosystem. Two gotchas: the 8.1.1 and 8.1.2 GitHub releases of python-matter-server have no image on ghcr, so the tag
 is pinned to 8.1.0 until they're published, and the first deploy sat in `ImagePullBackOff` because of that. Details and
 the cutover steps: [`../../../argocd/README.md`](../../../argocd/README.md#matter-server-migrated-from-docker-compose-2026-10-01). The old
-data on rpi5-1 is deleted on a schedule, see [Future](../future/README.md).
+data on rpi5-1 is deleted on a schedule, see [Future](../future/).
