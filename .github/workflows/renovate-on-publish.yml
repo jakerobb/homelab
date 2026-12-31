@@ -21,9 +21,9 @@
 #                            Dependency Dashboard), Pull requests and Workflows
 #                            read/write, Dependabot alerts read. Not the
 #                            CronJob's token. Commit statuses is for the
-#                            `renovate/stability-days` check Renovate sets on
-#                            branches with a minimumReleaseAge; without it every
-#                            run that reaches such a branch aborts (below).
+#                            checks Renovate sets on its branches, such as
+#                            `renovate/artifacts`; without it a run that needs
+#                            to set one aborts (below).
 #   RENOVATE_GIT_PRIVATE_KEY the CronJob's commit-signing key (the ruleset
 #                            requires signed commits), in its one-line form
 #   DOCKERHUB_USERNAME       Docker Hub account name
