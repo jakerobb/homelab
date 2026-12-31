@@ -7,6 +7,7 @@ files, in README order, so a new item shows up there even before it's added to t
 - [Ready](ready/README.md): items available to be worked, in rough priority order.
 - [Future](future/README.md): items blocked by something outside our control.
 - [Watching](watching/README.md): fixed problems that should stay fixed, each with a check the daily upgrade checker runs.
+- [Retired watches](retired-watches/README.md): watches that stayed quiet long enough to stop checking.
 - [Hardware](hardware/README.md): planned physical changes, a mixture of ready- and future-style items.
 - [Done](done/README.md): completed work, kept for reference.
 

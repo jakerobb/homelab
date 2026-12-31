@@ -53,8 +53,8 @@ session's notes. Delete the directory at the end of the run.
 A finding that's already tracked, or that was already proposed and turned down, is not a finding. Before you look at
 any code, gather:
 
-- **Every todo item in every repo**, in every status (homelab: `ready/`, `future/`, `watching/`, `hardware/`, `done/`,
-  and `docs/plans/`; other repos: everything under `docs/todo/` and the plan docs beside it). Read their titles and
+- **Every todo item in every repo**, in every status (homelab: `ready/`, `future/`, `watching/`, `retired-watches/`,
+  `hardware/`, `done/`, and `docs/plans/`; other repos: everything under `docs/todo/` and the plan docs beside it). Read their titles and
   skim their bodies.
 - **This routine's earlier PRs**, open and closed: `gh pr list -R jakerobb/<repo> --state all --search
   "head:improvement-scout/" --limit 100 --json number,title,state,headRefName,closedAt,mergedAt`.

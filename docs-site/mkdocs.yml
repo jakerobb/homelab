@@ -167,6 +167,8 @@ nav:
           - Overview: docs/todo/future/README.md
       - Watching:
           - Overview: docs/todo/watching/README.md
+      - Retired watches:
+          - Overview: docs/todo/retired-watches/README.md
       - Hardware:
           - Overview: docs/todo/hardware/README.md
       - Done:

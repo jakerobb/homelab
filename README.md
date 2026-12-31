@@ -470,6 +470,7 @@ in a directory per status:
 * [`ready/`](docs/todo/ready/README.md) -- items which are available to be worked
 * [`future/`](docs/todo/future/README.md) -- items which are blocked by some external dependency
 * [`watching/`](docs/todo/watching/README.md) -- fixed problems that should stay fixed, each with a check the daily upgrade checker runs
+* [`retired-watches/`](docs/todo/retired-watches/README.md) -- watches that stayed quiet long enough to stop checking
 * [`done/`](docs/todo/done/README.md) -- items already done
 * [`hardware/`](docs/todo/hardware/README.md) -- planned physical changes, a mixture of ready- and future-style items
 
