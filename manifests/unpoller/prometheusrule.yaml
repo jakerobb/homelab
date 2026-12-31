@@ -1,0 +1,37 @@
+# UniFi metrics that have quietly stopped updating, through Alertmanager to
+# ntfy like the rest.
+#
+# When a poll of the gateway fails, unpoller keeps serving its last good
+# snapshot, so `up` stays 1 and every unpoller_* series stays present, just
+# frozen. Only the age of that snapshot shows the problem.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: unpoller
+  namespace: unpoller
+spec:
+  groups:
+    - name: unpoller
+      rules:
+        # The age is normally under 30s, and -1 until a first poll succeeds.
+        # absent() catches the pod or its scrape being gone. The threshold plus
+        # 10m ride out a gateway update: one on 2026-12-30 took the age to 279s.
+        - alert: UnpollerDataStale
+          expr: |
+            unpoller_prometheus_cache_age_seconds > 300
+            or
+            unpoller_prometheus_cache_age_seconds < 0
+            or
+            absent(unpoller_prometheus_cache_age_seconds)
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: UniFi metrics have stopped updating.
+            description: >-
+              Unpoller can't get data from the gateway, or isn't running, so the
+              UniFi dashboards show old data or none. The poll error is in
+              its log (`kubectl -n unpoller logs deploy/unpoller`). If it started
+              with a UniFi OS or Network update, the new version may have
+              changed the API: look for a newer unpoller release or an open
+              issue at https://github.com/unpoller/unpoller/issues.
