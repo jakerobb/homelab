@@ -17,3 +17,8 @@ regions:
   - {id: br, poll_every: 1h}
   - {id: tw, poll_every: 1h}
   - {id: sg, poll_every: 1h}
+  - {id: in, poll_every: 1h}
+  - {id: me, poll_every: 1h}
+  - {id: za, poll_every: 1h}
+  - {id: cn, poll_every: 1h}
+  - {id: mx, poll_every: 1h}
