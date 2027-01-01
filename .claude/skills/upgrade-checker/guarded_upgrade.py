@@ -415,8 +415,9 @@ def work(app, target):
         time.sleep(SOAK)
         found = check() and settle(check, 60)  # a second look, so one dropped packet doesn't roll it back
     if not found:
+        # Hooks are flagged for pruning too, but every sync recreates them, and they don't make the app OutOfSync.
         left = [f"{r['kind']}/{r['name']}" for r in application(app)["status"].get("resources", [])
-                if r.get("requiresPruning")]
+                if r.get("requiresPruning") and not r.get("hook")]
         return {"result": "ok", "left_to_prune": left}
     log("ROLLING BACK: " + "; ".join(found))
     after = roll_back(app, state)

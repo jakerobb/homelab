@@ -52,6 +52,13 @@ class Work(Case):
         self.assertEqual(self.applied, [])
         self.assertGreaterEqual(self.now - self.started, g.SOAK)
 
+    def test_hooks_are_not_leftovers(self):
+        self.patch(application=lambda app: {"status": {"resources": [
+            {"kind": "Role", "name": "hook", "hook": True, "requiresPruning": True},
+            {"kind": "Role", "name": "old", "status": "OutOfSync", "requiresPruning": True},
+            {"kind": "Role", "name": "current", "status": "Synced"}]}})
+        self.assertEqual(self.work()["left_to_prune"], ["Role/old"])
+
     def test_slow_start_is_not_a_failure(self):
         health = lambda app, before: ["starting"] if self.now < self.started + 120 else []
         self.assertEqual(self.work(health=health)["result"], "ok")
