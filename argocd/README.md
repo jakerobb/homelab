@@ -1473,8 +1473,16 @@ CRDs were applied by hand; see "Upgrading to chart 1.0.0" below.)
 component (`clickhouse.persistence`, `zookeeper.persistence`,
 `signoz.persistence`) rather than trusting only the global default — cheap
 insurance, confirmed live via `helm template` that all three actually
-resolve to `hexos-iscsi` before ever applying. ClickHouse PVC bumped to
-`30Gi` (chart default `20Gi`).
+resolve to `hexos-iscsi` before ever applying. The ClickHouse PVC is `40Gi`
+(chart default `20Gi`). How its volume was replaced without losing data is in
+[Replace the ClickHouse volume](../docs/todo/done/replace-the-clickhouse-volume.md).
+
+**Never run `CHECK TABLE` on this ClickHouse.** On a replicated table it isn't
+read-only: it detaches any part it thinks is broken, to fetch it again from
+another replica, and there is no other replica. On 25.12.5 it also wrongly
+rejects every `signoz_logs.logs_v2` part, because of its JSON columns. To check
+the data, read it with `SELECT * FROM <table> FORMAT Null`, which verifies
+checksums as it goes.
 
 **Storage validated before trusting it** (per the task's own requirement —
 first real database-shaped, latency-sensitive small-random-I/O workload on
@@ -1829,7 +1837,9 @@ Three separate problems, found in this order:
   The `zz-` prefix sorts it after the operator's `01-clickhouse-*.xml`
   system-log definitions, so it wins. `query_log`, `part_log`,
   `metric_log`, `text_log`, `error_log` and `asynchronous_metric_log` are
-  kept: they're cheap and are exactly what this diagnosis ran on.
+  kept, because they're exactly what this diagnosis ran on. Since 2027-01-01
+  `query_log`, `part_log` and `asynchronous_metric_log` keep 7 days instead of
+  30, and `background_schedule_pool_log`, which never expired, keeps 7 too.
 - `clickhouse.profiles`: per-query profilers off and
   `log_processors_profiles: 0` for the `default` profile, which the
   collector's `admin` user also uses.

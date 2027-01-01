@@ -11,7 +11,7 @@ device ([`../../../manifests/matter-server/pvc.yaml`](../../../manifests/matter-
 - The kernel logs `error count since last fsck: 1` for it, with the one error at 2026-11-18 11:42 UTC
   (`ext4_journal_check_start`). The mount on 2026-12-18 also logged `mounting fs with errors, running e2fsck is
   recommended`. The cause of the error hasn't been looked into. The Kernel storage error alert deliberately doesn't match
-  these notices, as with [the ClickHouse volume](repair-or-replace-the-clickhouse-volume.md).
+  these notices, as with [the ClickHouse volume](../done/replace-the-clickhouse-volume.md).
 - Nothing is visibly wrong: the server is running, and a day of its logs shows no I/O or read-only errors. No `e2fsck` has
   been run, so we don't know whether anything is damaged.
 - The copies that exist are all by hand: a tarball on rpi5-1 from before the matter.js move
