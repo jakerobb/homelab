@@ -166,8 +166,12 @@ Mac loses the network. Do these only after everything else you merged has settle
    - `guarded_upgrade.py sync APP VERSION DIFF_ID`, then `guarded_upgrade.py status APP`, again while it exits 2. (Each can
      take 8 minutes, so give the command 10.) It syncs, and tests real traffic for Cilium or a real refresh for ArgoCD, twice.
      If the checks don't pass within 5 minutes, it puts the old version back by itself.
-   - `ok`: done. If `left_to_prune` isn't empty, list those leftovers in the report with
-     `argocd app sync APP --prune --core` as the cleanup; the next update can't be prepared until they're gone.
+   - `ok`: done. If `left_to_prune` isn't empty, list those leftovers in the report with this cleanup, to run on rpi5-1
+     (`--core` needs the kubeconfig's namespace to be `argocd`, hence the temporary copy). The next update can't be
+     prepared until they're gone.
+     ```bash
+     K=$(mktemp) && kubectl config view --raw > "$K" && kubectl --kubeconfig="$K" config set-context --current --namespace=argocd && KUBECONFIG="$K" argocd app sync APP --prune --core; rm -f "$K"
+     ```
    - `rolled back`: revert it (step 7), because `main` still asks for the bad version. Don't try again today.
    - Anything else (`rollback failed`, `crashed`, no result): this goes at the very top of the report. Diagnose it from
      rpi5-1. The one change you may make is putting the saved version back again, with the script's own flags:
