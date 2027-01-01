@@ -20,7 +20,7 @@ The repos, all under `github.com/jakerobb/`:
 | Repo                    | What it is                                        | Where todo items go |
 |-------------------------|---------------------------------------------------|---------------------|
 | `homelab`               | The cluster and everything around it              | `docs/todo/ready/`  |
-| `restock-radar`         | Go app                                            | `docs/todo/`        |
+| `restock-radar`         | Go service, React UI and Cloudflare Worker        | `docs/todo/`        |
 | `truenas-exporter`      | Go app                                            | `docs/todo/`        |
 | `modbus-eth-controller` | Go app                                            | `docs/todo/`        |
 | `nut-relay`             | Go app                                            | `docs/todo/`        |
@@ -75,14 +75,43 @@ is meant to do. Then look. Start with what changed since the last run (`git log 
 that's where new problems are freshest, and then spend the rest of your effort on a deeper look at one area per repo.
 Rotate the area week by week so the whole codebase gets covered over time: list the repo's top-level source
 directories (or, for `homelab`, its top-level directories plus `argocd/apps/*`; where most of the code is under `src/`,
-use the directories inside it instead), sort them, and take index `$(date +%V)` mod the count.
+use the directories inside it instead), sort them, and take index `$(date +%V)` mod the count. `restock-radar` has its
+own rotation, below.
+
+### Restock Radar's areas
+
+`restock-radar` is three codebases in one repo, and the UI is the largest. Every run, go through the recent changes in
+all three, then take a deeper look at:
+
+- **The Go service (`src/`):** one area a week. The areas are `src/cmd` and each directory in `src/internal/`, picked
+  by week number as above.
+- **The React UI (`ui/`):** one area a week. Nearly all of it is in `components/` and `lib/`, so rotate by feature
+  instead of by directory. Take index `$(date +%V)` mod 9 from this list, counting from 0, and read the feature's
+  components, hooks and `lib/` code together:
+  - 0: the plan page, and how plans are stored
+  - 1: the plan's checks (ports, power, NVRs, rack fit)
+  - 2: the plan's devices, their roles, and the topology graph
+  - 3: the finders
+  - 4: the catalog, search and filters, product pages, and history charts
+  - 5: compare, alternatives and recommendations
+  - 6: alerts, push and plan watches, including the service worker in `ui/pwa/`
+  - 7: UniFi import, the store cart, and sharing and converting plans
+  - 8: everything else: home, events, status, spec corrections, regions, the API client, and the shared components
+- **The Cloudflare Worker (`worker/`):** small enough to read whole. Do that when it changed since the last run, or
+  when the week number is a multiple of 4.
+
+`e2e/` tests the service and the UI together, so check it for gaps along with the week's UI area.
+
+### What to look for
 
 Eligible kinds, roughly in priority order:
 
 1. **Bug fixes.** Something that is wrong today: a wrong result, a missed error, a race, a leak, a config that doesn't
    do what its comment says, a script that breaks on an edge case. Confirm it by reading the code paths end to end. If
-   a test or a quick local run would show it, do that (`go test ./...`, `go vet ./...`, `shellcheck`; in the Node repos,
-   `npm ci` and then the scripts in `package.json`). Live tests are fine too; see
+   a test or a quick local run would show it, do that (`go test ./...`, `go vet ./...`, `shellcheck`; wherever there's a
+   `package.json`, including `restock-radar`'s `ui/` and `worker/`, `npm ci` and then its typecheck, lint, test and
+   build scripts). Reproduce a suspected UI bug in a browser, against a local server. For `restock-radar`,
+   `e2e/README.md` says how to serve the UI from fixture data. Live tests are fine too; see
    [Testing against live systems](#testing-against-live-systems) below.
 2. **Performance improvements.** Wasted work with a real cost: an N+1 query, repeated parsing or allocation in a hot
    loop, a missing index, a sync that could be incremental, an oversized resource request, a job that runs far more
@@ -116,7 +145,8 @@ Make a best effort to avoid outages:
 - Don't restart, scale, drain, patch, or delete anything you didn't create, and don't change config, secrets, or
   storage. A fix is the todo item's job, not this routine's.
 - Don't run any repo's publish or promote workflow, or its upload scripts. They change what's on jakerobb.dev and its
-  beta site.
+  beta site. Don't run `restock-radar`'s `worker/` scripts `deploy` or `migrate` either: they change the production
+  Worker and its database.
 - Keep load small: no load tests, and no queries that scan a whole large table when a `LIMIT` would do.
 
 If you cause an outage anyway, try the trivial fix first (delete your test pod, restart the pod you knocked over) and
