@@ -48,7 +48,7 @@ spec:
             # as an unknown argument and starts the server, which finds no
             # config here and exits 1.
             - name: make
-              image: docker.io/jakerobb/restock-radar:20270102131202@sha256:d8c178c72bc42d70b16838e1a0d902bec98d8a3f39616cd9feaa8f4292ae3305
+              image: docker.io/jakerobb/restock-radar:20270102153236@sha256:5ffe4d37c732760b5879d1fbdba29d33cdd18b59922f6f74ecc2beac3da27648
               args: [fixture, make, --out, /work/fixture.sql, /backups]
               securityContext:
                 allowPrivilegeEscalation: false
