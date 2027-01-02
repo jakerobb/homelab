@@ -157,6 +157,10 @@ spec:
               value: /config/config.yaml
             - name: KEYSTONE_STATE_DIR
               value: /state
+            # ONNX Runtime 1.29+ sends telemetry to Microsoft by default, and Keystone doesn't turn
+            # it off yet (seeARMS/keystone#571).
+            - name: ORT_DISABLE_TELEMETRY
+              value: "1"
             # Copy Protect's rotated `unifi-protect` password into PostgreSQL on adoption, so
             # Protect can log in to the Find Anything database.
             - name: KEYSTONE_DEVICE_SYNC_POSTGRES_PASSWORD
